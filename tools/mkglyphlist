@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""mkglyphlist GLYPHLIST > src/OpenTypeAgl.Mod
+
+Writes OpenTypeAgl, the Unicode of each glyph name of the Adobe
+Glyph List (GLYPHLIST, its glyphlist.txt, as texlive installs it at
+/usr/share/texlive/texmf-dist/fonts/map/glyphlist/glyphlist.txt), the
+first of a name with several. The whole list is kept: polout finds
+through it a glyph that a font does not name, and the Unicode of a
+page's glyph for PDF's ToUnicode.
+
+Written for polout and moved here (polout's decision 45), which is
+why it no longer checks Lout's character maps against the list.
+BSD 3-Clause (LICENSE); the list is Adobe's, under the Apache
+License, version 2.0.
+"""
+
+import sys
+
+agl = {}
+for line in open(sys.argv[1], encoding="ascii"):
+    if line.startswith("#") or ";" not in line:
+        continue
+    name, codes = line.strip().split(";")
+    if name not in agl:
+        agl[name] = int(codes.split()[0], 16)
+
+kept = sorted(agl)
+
+out = sys.stdout
+out.write('''MODULE OpenTypeAgl;
+(* OpenTypeAgl: the Unicode of the glyph names of the Adobe Glyph
+   List. Written by tools/mkglyphlist from the list (glyphlist.txt,
+   table version 2.0, Copyright 2002, 2010, 2015 Adobe Systems
+   Incorporated, under the Apache License, version 2.0); do not edit.
+   %d names.
+
+   Written for polout (its PLAN.md, Phase 14.3), and moved here, to be
+   shared with poroff (polout's decision 45, poroff's decision 12):
+   BSD 3-Clause (LICENSE). *)
+
+CONST n = %d;
+
+VAR
+  name: ARRAY n OF ARRAY 40 OF CHAR;  (* in byte order *)
+  code: ARRAY n OF LONGINT;
+  k: LONGINT;
+
+(* Whether a < b, as bytes *)
+PROCEDURE Less(VAR a, b: ARRAY OF CHAR): BOOLEAN;
+  VAR i: LONGINT;
+BEGIN
+  i := 0;
+  WHILE (i < LEN(a)) & (i < LEN(b)) & (a[i] = b[i]) & (a[i] # 0X) DO
+    INC(i)
+  END;
+  IF i >= LEN(a) THEN RETURN (i < LEN(b)) & (b[i] # 0X)
+  ELSIF i >= LEN(b) THEN RETURN FALSE
+  ELSE RETURN a[i] < b[i]
+  END
+END Less;
+
+(* The Unicode of glyph name s, or -1 if the list has none *)
+PROCEDURE Unicode*(s: ARRAY OF CHAR): LONGINT;
+  VAR lo, hi, m: LONGINT;
+BEGIN
+  lo := 0; hi := n;
+  WHILE lo < hi DO
+    m := (lo + hi) DIV 2;
+    IF Less(name[m], s) THEN lo := m + 1 ELSE hi := m END
+  END;
+  IF (lo < n) & (name[lo] = s) THEN RETURN code[lo]
+  ELSE RETURN -1
+  END
+END Unicode;
+
+PROCEDURE E(s: ARRAY OF CHAR; c: LONGINT);
+BEGIN COPY(s, name[k]); code[k] := c; INC(k)
+END E;
+
+''' % (len(kept), len(kept)))
+# in procedures of 200 entries, as one body of thousands of statements
+# takes the C compiler minutes
+order = sorted(kept, key=lambda s: s.encode("ascii"))
+parts = [order[i:i + 200] for i in range(0, len(order), 200)]
+for i, part in enumerate(parts):
+    out.write("PROCEDURE P%d;\nBEGIN\n" % i)
+    for nm in part:
+        out.write('  E("%s", 0%XH);\n' % (nm, agl[nm]))
+    out.write("END P%d;\n\n" % i)
+out.write("BEGIN\n  k := 0;\n")
+for i in range(len(parts)):
+    out.write("  P%d;\n" % i)
+out.write("  ASSERT(k = n, 105)\nEND OpenTypeAgl.\n")

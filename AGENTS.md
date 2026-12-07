@@ -1,0 +1,70 @@
+# AGENTS.md
+
+Notes for agents (and people) working in this repository.
+
+## What this is
+
+pofonts is an Oberon-2 library, built with poc, the Peaseblossom
+Oberon Compiler, for reading OpenType, TrueType and CFF fonts. It was
+polout's (`~/Repos/Oberon/polout`, its Phase 14.3) and was moved here
+on 2026-12-07 to be shared with poroff (`~/Repos/Oberon/poroff`),
+whose translated modules are heirloom's CDDL code, which polout's GPL
+can't be linked with: polout's decision 45, poroff's decision 12.
+The user relicensed the modules, their own work, to BSD 3-Clause.
+
+The plan, and each phase's state, is [PLAN.md](PLAN.md).
+
+## The rule that shapes it
+
+The library reads; each program's rules are its own. polout follows
+the AFM files fontforge writes (features of latn else DFLT, a pair's
+kerns summed over lookups, glyph boxes from the charstrings, glyphs
+found by name through the Adobe Glyph List). poroff follows heirloom's
+`otf.c` (every DFLT and latn script, every pair added, no box for CFF
+glyphs, its own glyph names). Nothing that is one program's choice
+belongs here: give the caller the means to make it.
+
+A bad font is never a halt. Every read is checked against the file's
+length; a failure is reported to the caller as a kind with a detail
+(a table's tag, an offset, a format), so that each program can give
+its own diagnostic (poroff gives heirloom's words).
+
+## Build and test
+
+`GNUmakefile`, on pounix's model (its header comment documents it):
+`make`, `make test`, `make install`, `make uninstall`, `make clean`.
+The size model is `-OC` only. `POC_LIBRARY_PATH` is unexported, and
+the tests take the library from `build/lib`, never an installed one.
+
+A test is `test/<Name>Test.Mod`, run in `build/test` (it reads
+`../../test/fonts`), its standard output compared with
+`test/<Name>Test.expected`. It fails on a nonzero exit status, on
+anything written to standard error, or on a line beginning `FAIL`.
+
+The test fonts are polout's (`test/fonts/README`), and the tools that
+made them are still polout's (`tools/mktestfonts`, `tools/mkcfftest`,
+`tools/mkbadfont`, `tools/mkafm`). `tools/mkglyphlist` writes
+`src/OpenTypeAgl.Mod` from texlive's `glyphlist.txt`.
+
+## Who uses it
+
+- **polout**, for its OpenType and TrueType fonts and the subsets it
+  embeds. polout's tests must pass after any change here (`make test`
+  there, after `make install` here).
+- **poroff**, for its port of heirloom's `otf.c` (its Phase 5.3).
+
+Install it again on each machine after a change either program needs,
+as pounix is: on atla and on the six BSD hosts that poroff's and
+pounix's AGENTS.md list.
+
+## Conventions
+
+The sibling projects' (`~/Repos/Oberon/*/AGENTS.md`):
+
+- **Claim only what has been verified**, with the date and version.
+- **Throwaway work goes under `/usr/local/sw/tmp`**, in a directory
+  for the session, removed when done. `/tmp` is a RAM disk on atla.
+- **Comments explain why.** Each module's first comment says what it
+  reads, its sources (the specifications), and its licence.
+- **Record decisions in PLAN.md as they happen.**
+- **Commit only when asked.** Commit messages are short and say why.
