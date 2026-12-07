@@ -27,7 +27,8 @@ Documentation Tools.
 
 **Status: begun 2026-12-07.** The modules are polout's, moved, and
 split into the reading layer, here, and polout's rules, which are
-polout's `LoutOpenType`; testing on the BSD hosts is next. See
+polout's `LoutOpenType`; tested on atla and six BSD hosts
+(2026-12-07). poroff's use of it is next. See
 [PLAN.md](PLAN.md); [AGENTS.md](AGENTS.md) has the working notes.
 
 ## Requirements

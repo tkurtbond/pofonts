@@ -21,7 +21,7 @@
    format), so that poroff can give heirloom's diagnostic for each,
    not only a `bad` flag.
 
-## Phase 1: the move [in progress]
+## Phase 1: the move [done 2026-12-07]
 
 1. The five modules copied from polout (at c3d2433), their licence
    paragraphs changed and nothing else; the test fonts and
@@ -61,3 +61,9 @@
    checks. `make test` passes on atla, poc 0.17.0, 2026-12-07. [done]
 4. Installed and tested on the six BSD hosts, with polout's tests
    there.
+   State (2026-12-07): from `git archive`s of pofonts 8088433 and
+   polout cfd2eaa, on alerik, rackhir, artos, yishana, jherek and
+   cymoril, pofonts' `gmake test` passes, `gmake install` puts it in
+   `~/.local/lib/poc`, and polout's `gmake test` then passes (every
+   unit test; 241 of 241 cases, 6 skipped because the hosts'
+   `en_US.UTF-8` doesn't collate as glibc's does). [done]
