@@ -1,0 +1,560 @@
+# ../../test/fonts/PoloutTestSans.ttf
+outlines 1 tables 20
+ FFTM 69756 28
+ GDEF 59208 50
+ GPOS 59728 10028
+ GSUB 59260 468
+ MATH 69784 690
+ OS/2 456 86
+ cmap 1444 468
+ cvt  3468 510
+ fpgm 1912 171
+ gasp 59196 12
+ glyf 4436 30732
+ head 332 54
+ hhea 388 36
+ hmtx 544 900
+ kern 35168 7938
+ loca 3980 456
+ maxp 424 32
+ name 43108 15525
+ post 58636 558
+ prep 2084 1384
+head 10000 2048 -842 -483 2060 1901 0
+maxp 227
+hhea 1901 -483 0 223 hmtx 900
+OS/2 86 1 400 0 1556 -492 0 0
+post 20000 0 -40 90 0 0 0 227 9
+name 0 18
+ 1 0 0 0 191 Copyright (c) 2003 by Bitstream, Inc. Al
+ 1 0 0 1 16 Polout Test Sans
+ 1 0 0 2 7 Regular
+ 1 0 0 3 20 Polout Test Sans 1.0
+ 1 0 0 4 16 Polout Test Sans
+ 1 0 0 5 11 Version 1.0
+ 1 0 0 6 14 PoloutTestSans
+ 1 0 0 13 4765 Fonts are (c) Bitstream (see below). Dej
+ 1 0 0 14 52 http://dejavu.sourceforge.net/wiki/index
+ 3 1 1033 0 382 Copyright (c) 2003 by Bitstream, Inc. Al
+ 3 1 1033 1 32 Polout Test Sans
+ 3 1 1033 2 14 Regular
+ 3 1 1033 3 40 Polout Test Sans 1.0
+ 3 1 1033 4 32 Polout Test Sans
+ 3 1 1033 5 22 Version 1.0
+ 3 1 1033 6 28 PoloutTestSans
+ 3 1 1033 13 9530 Fonts are (c) Bitstream (see below). Dej
+ 3 1 1033 14 104 http://dejavu.sourceforge.net/wiki/index
+cmap 0 3
+ 0 3 4 14: 3 35 56 67 72 75 204 218 0
+ 1 0 0
+ 3 1 4 14: 3 35 56 67 72 75 204 218 0
+ glyph 0 .notdef 1229 102 box 102 -362 1126 1444
+ glyph 1 .null 0 0
+ glyph 2 nonmarkingreturn 682 0
+ glyph 3 space 651 0
+ glyph 4 exclam 821 309 box 309 0 512 1493
+ glyph 5 quotedbl 942 197 box 197 938 745 1493
+ glyph 35 A 1401 16 box 16 0 1384 1493
+ glyph 226 Circumflex 0 -817 box -817 1262 -207 1528
+ glyph 123 onequarter 1985 137 box 137 -29 1919 1520 of 120 216 215
+kern 0 1 7938
+ subtable 0 7934 1 1320: 15 35 -45 15 36 -73 15 41 75 .. 210 190 -112 found -112 0,0 none
+GSUB 10000 scripts 20 features 1 lookups 1: DFLT arab armn brai cans cher cyrl geor grek hani hebr kana lao  latn math nko  ogam runr tfng thai
+ script DFLT default -1: langsys 0
+ script latn default -1: 0 langsys 8 ISM  (-1: 0) KSM  (-1: 0) LSM  (-1: 0) MOL  (-1: 0) NSM  (-1: 0) ROM  (-1: 0) SKS  (-1: 0) SSM  (-1: 0)
+ feature 0 liga: 0
+ lookup 0 4 0 1
+  sub 0 format 1 coverage 1 1: 72 sets 1 lig 221 = 72 78 lig 220 = 72 75 lig 219 = 78 lig 218 = 75 lig 217 = 72
+GPOS 10000 scripts 20 features 4 lookups 3: DFLT arab armn brai cans cher cyrl geor grek hani hebr kana lao  latn math nko  ogam runr tfng thai
+ script DFLT default -1: 0 langsys 0
+ script latn default -1: 2 langsys 8 ISM  (-1: 3) KSM  (-1: 3) LSM  (-1: 3) MOL  (-1: 3) NSM  (-1: 3) ROM  (-1: 3) SKS  (-1: 3) SSM  (-1: 3)
+ feature 0 kern: 1 2
+ feature 1 kern: 1
+ feature 2 kern: 0 1 2
+ feature 3 kern: 0 1
+ lookup 0 2 0 1
+  sub 0 format 2 coverage 2 70: 15 35 36 37 38 values 4 0 classes 53 80 defs 2 1 70 196
+ lookup 1 2 0 1
+  sub 0 format 2 coverage 1 0: values 4 0 classes 5 2 defs 1 1 1 1
+ lookup 2 2 0 1
+  sub 0 format 1 coverage 1 4: 18 19 22 25 values 4 0 sets 4 first 1 19 [0 0 -30 0] [0 0 0 0]
+pair AV 35 56 0.0=-131 kern=-131
+pair To 54 81 0.0=-348 kern=-348
+pair VA 56 35 0.0=-131 kern=-131
+pair LT 46 54 0.0=-282 kern=-282
+pair Ta 54 67 0.0=-339 kern=-339
+pair AT 35 54 0.0=-159 kern=-159
+pair fi 72 75 0.0=0
+pair av 67 88
+pair Yo 59 81 0.0=-272 kern=-272
+ok   - no read outside the file
+# ../../test/fonts/PoloutTestSansK.ttf
+outlines 1 tables 16
+ FFTM 58612 28
+ OS/2 392 86
+ cmap 1380 468
+ cvt  3404 510
+ fpgm 1848 171
+ gasp 58600 12
+ glyf 4372 30732
+ head 268 54
+ hhea 324 36
+ hmtx 480 900
+ kern 35104 7914
+ loca 3916 456
+ maxp 360 32
+ name 43020 15546
+ post 58568 32
+ prep 2020 1384
+head 10000 2048 -842 -483 2060 1901 0
+maxp 227
+hhea 1901 -483 0 223 hmtx 900
+OS/2 86 1 400 0 1556 -492 0 0
+post 30000 0 -40 90 0 0 0 0 0
+name 0 18
+ 1 0 0 0 191 Copyright (c) 2003 by Bitstream, Inc. Al
+ 1 0 0 1 18 Polout Test Sans K
+ 1 0 0 2 7 Regular
+ 1 0 0 3 22 Polout Test Sans K 1.0
+ 1 0 0 4 18 Polout Test Sans K
+ 1 0 0 5 11 Version 1.0
+ 1 0 0 6 15 PoloutTestSansK
+ 1 0 0 13 4765 Fonts are (c) Bitstream (see below). Dej
+ 1 0 0 14 52 http://dejavu.sourceforge.net/wiki/index
+ 3 1 1033 0 382 Copyright (c) 2003 by Bitstream, Inc. Al
+ 3 1 1033 1 36 Polout Test Sans K
+ 3 1 1033 2 14 Regular
+ 3 1 1033 3 44 Polout Test Sans K 1.0
+ 3 1 1033 4 36 Polout Test Sans K
+ 3 1 1033 5 22 Version 1.0
+ 3 1 1033 6 30 PoloutTestSansK
+ 3 1 1033 13 9530 Fonts are (c) Bitstream (see below). Dej
+ 3 1 1033 14 104 http://dejavu.sourceforge.net/wiki/index
+cmap 0 3
+ 0 3 4 14: 3 35 56 67 72 75 204 218 0
+ 1 0 0
+ 3 1 4 14: 3 35 56 67 72 75 204 218 0
+ glyph 0 - 1229 102 box 102 -362 1126 1444
+ glyph 1 - 0 0
+ glyph 2 - 682 0
+ glyph 3 - 651 0
+ glyph 4 - 821 309 box 309 0 512 1493
+ glyph 5 - 942 197 box 197 938 745 1493
+ glyph 35 - 1401 16 box 16 0 1384 1493
+ glyph 226 - 0 -817 box -817 1262 -207 1528
+ glyph 123 - 1985 137 box 137 -29 1919 1520 of 120 216 215
+kern 0 1 7914
+ subtable 0 7910 1 1316: 15 35 -45 15 36 -73 15 41 75 .. 210 190 -112 found -112 0,0 none
+GSUB none 6 GSUB
+GPOS none 6 GPOS
+pair AV 35 56 kern=-131
+pair To 54 81 kern=-348
+pair VA 56 35 kern=-131
+pair LT 46 54 kern=-282
+pair Ta 54 67 kern=-339
+pair AT 35 54 kern=-159
+pair fi 72 75
+pair av 67 88
+pair Yo 59 81 kern=-272
+ok   - no read outside the file
+# ../../test/fonts/PoloutTestSerif.otf
+outlines 2 tables 14
+ CFF  2868 41331
+ FFTM 47976 28
+ GDEF 44200 428
+ GPOS 45132 2844
+ GSUB 44628 504
+ MATH 48004 354
+ OS/2 336 96
+ cmap 2276 558
+ head 236 54
+ hhea 292 36
+ hmtx 48360 948
+ maxp 328 6
+ name 432 1842
+ post 2836 32
+head 10000 1000 -234 -238 1240 820 0
+maxp 237
+hhea 894 -246 0 237 hmtx 948
+OS/2 96 3 400 0 894 -246 429 658
+post 30000 0 -118 40 0 0 0 0 0
+name 0 18
+ 1 0 0 0 323 -
+ 1 0 0 1 17 Polout Test Serif
+ 1 0 0 2 7 Regular
+ 1 0 0 3 21 Polout Test Serif 1.0
+ 1 0 0 4 17 Polout Test Serif
+ 1 0 0 5 11 Version 1.0
+ 1 0 0 6 15 PoloutTestSerif
+ 1 0 0 13 53 GPL- General Public License AND OFL-Open
+ 1 0 0 14 67 http://www.fsf.org/licenses/gpl.html AND
+ 3 1 1033 0 646 -
+ 3 1 1033 1 34 Polout Test Serif
+ 3 1 1033 2 14 Regular
+ 3 1 1033 3 42 Polout Test Serif 1.0
+ 3 1 1033 4 34 Polout Test Serif
+ 3 1 1033 5 22 Version 1.0
+ 3 1 1033 6 30 PoloutTestSerif
+ 3 1 1033 13 106 GPL- General Public License AND OFL-Open
+ 3 1 1033 14 134 http://www.fsf.org/licenses/gpl.html AND
+cmap 0 3
+ 0 3 4 20: 1 33 54 65 70 73 202 233 0
+ 1 0 0
+ 3 1 4 20: 1 33 54 65 70 73 202 233 0
+ glyph 0 - 500 0
+ glyph 1 - 250 0
+ glyph 2 - 288 91
+ glyph 3 - 336 63
+ glyph 4 - 465 26
+ glyph 5 - 465 29
+ glyph 33 - 695 2
+ glyph 236 - 815 18
+kern none 6 kern
+GSUB 10000 scripts 4 features 2 lookups 2: DFLT cyrl grek latn
+ script DFLT default -1: 0 langsys 0
+ script latn default -1: 0 langsys 6 AZE  (-1: 1) CRT  (-1: 1) DEU  (-1: 0) MOL  (-1: 0) ROM  (-1: 0) TRK  (-1: 1)
+ feature 0 liga: 0 1
+ feature 1 liga: 1
+ lookup 0 4 0 1
+  sub 0 format 1 coverage 1 1: 70 sets 1 lig 235 = 70 73 lig 233 = 73
+ lookup 1 4 0 1
+  sub 0 format 1 coverage 1 9: 2 14 31 49 52 sets 9 lig 217 = 31 lig 213 = 2
+GPOS 10000 scripts 4 features 2 lookups 2: DFLT cyrl grek latn
+ script DFLT default -1: 0 langsys 0
+ script latn default -1: 0 langsys 6 AZE  (-1: 1) CRT  (-1: 1) DEU  (-1: 1) MOL  (-1: 1) ROM  (-1: 1) TRK  (-1: 1)
+ feature 0 kern: 0 1
+ feature 1 kern: 0
+ lookup 0 2 0 4
+  sub 0 format 2 coverage 1 90: 3 8 10 12 13 values 4 0 classes 21 21 defs 2 1 90 216
+  sub 1 format 2 coverage 1 0: values 4 0 classes 9 7 defs 1 1 1 1
+  sub 2 format 2 coverage 1 0: values 4 0 classes 9 10 defs 1 1 1 1
+  sub 3 format 2 coverage 1 14: 33 43 48 52 54 values 4 0 classes 14 8 defs 2 1 14 1
+ lookup 1 2 0 1
+  sub 0 format 1 coverage 1 4: 16 17 20 23 values 4 0 sets 4 first 1 17 [0 0 -30 0] [0 0 0 0]
+pair AV 33 54 0.0=-112 0.3=0
+pair To 52 79 0.0=-63 0.3=0
+pair VA 54 33 0.0=-112 0.3=0
+pair LT 44 52 0.0=0
+pair Ta 52 65 0.0=-49 0.3=0
+pair AT 33 52 0.0=-63 0.3=0
+pair fi 70 73 0.0=0
+pair av 65 86
+pair Yo 57 79 0.0=-71 0.3=0
+ok   - no read outside the file
+# ../../test/fonts/PoloutTestSerifX.otf
+outlines 2 tables 14
+ CFF  3180 88183
+ FFTM 96548 28
+ GDEF 91364 516
+ GPOS 92456 4090
+ GSUB 91880 574
+ MATH 96576 354
+ OS/2 336 96
+ cmap 2296 850
+ head 236 54
+ hhea 292 36
+ hmtx 96932 2136
+ maxp 328 6
+ name 432 1863
+ post 3148 32
+head 10000 1000 -234 -238 1240 847 0
+maxp 534
+hhea 894 -246 0 534 hmtx 2136
+OS/2 96 3 400 0 894 -246 429 658
+post 30000 0 -118 40 0 0 0 0 0
+name 0 18
+ 1 0 0 0 323 -
+ 1 0 0 1 19 Polout Test Serif X
+ 1 0 0 2 7 Regular
+ 1 0 0 3 23 Polout Test Serif X 1.0
+ 1 0 0 4 19 Polout Test Serif X
+ 1 0 0 5 11 Version 1.0
+ 1 0 0 6 16 PoloutTestSerifX
+ 1 0 0 13 53 GPL- General Public License AND OFL-Open
+ 1 0 0 14 67 http://www.fsf.org/licenses/gpl.html AND
+ 3 1 1033 0 646 -
+ 3 1 1033 1 38 Polout Test Serif X
+ 3 1 1033 2 14 Regular
+ 3 1 1033 3 46 Polout Test Serif X 1.0
+ 3 1 1033 4 38 Polout Test Serif X
+ 3 1 1033 5 22 Version 1.0
+ 3 1 1033 6 32 PoloutTestSerifX
+ 3 1 1033 13 106 GPL- General Public License AND OFL-Open
+ 3 1 1033 14 134 http://www.fsf.org/licenses/gpl.html AND
+cmap 0 3
+ 0 3 4 21: 1 33 54 65 70 73 492 529 0
+ 1 0 6
+ 3 1 4 21: 1 33 54 65 70 73 492 529 0
+ glyph 0 - 500 0
+ glyph 1 - 250 0
+ glyph 2 - 288 91
+ glyph 3 - 336 63
+ glyph 4 - 465 26
+ glyph 5 - 465 29
+ glyph 33 - 695 2
+ glyph 533 - 561 13
+kern none 6 kern
+GSUB 10000 scripts 4 features 2 lookups 2: DFLT cyrl grek latn
+ script DFLT default -1: 0 langsys 0
+ script latn default -1: 0 langsys 6 AZE  (-1: 1) CRT  (-1: 1) DEU  (-1: 0) MOL  (-1: 0) ROM  (-1: 0) TRK  (-1: 1)
+ feature 0 liga: 0 1
+ feature 1 liga: 1
+ lookup 0 4 0 1
+  sub 0 format 1 coverage 1 2: 70 315 sets 2 lig 531 = 70 73 lig 529 = 73
+ lookup 1 4 0 1
+  sub 0 format 1 coverage 1 10: 2 14 31 49 52 sets 10 lig 507 = 31 lig 503 = 2
+GPOS 10000 scripts 4 features 2 lookups 2: DFLT cyrl grek latn
+ script DFLT default -1: 0 langsys 0
+ script latn default -1: 0 langsys 6 AZE  (-1: 1) CRT  (-1: 1) DEU  (-1: 1) MOL  (-1: 1) ROM  (-1: 1) TRK  (-1: 1)
+ feature 0 kern: 0 1
+ feature 1 kern: 0
+ lookup 0 2 0 4
+  sub 0 format 2 coverage 1 136: 3 8 10 12 13 values 4 0 classes 21 21 defs 2 2 136 139
+  sub 1 format 2 coverage 1 22: 398 407 409 414 417 values 4 0 classes 9 7 defs 2 2 22 29
+  sub 2 format 2 coverage 1 24: 325 330 331 334 336 values 4 0 classes 9 10 defs 2 1 24 61
+  sub 3 format 2 coverage 1 18: 33 43 48 52 54 values 4 0 classes 14 8 defs 2 1 18 1
+ lookup 1 2 0 1
+  sub 0 format 1 coverage 1 4: 16 17 20 23 values 4 0 sets 4 first 1 17 [0 0 -30 0] [0 0 0 0]
+pair AV 33 54 0.0=-112 0.3=0
+pair To 52 79 0.0=-63 0.3=0
+pair VA 54 33 0.0=-112 0.3=0
+pair LT 44 52 0.0=0
+pair Ta 52 65 0.0=-49 0.3=0
+pair AT 33 52 0.0=-63 0.3=0
+pair fi 70 73 0.0=0
+pair av 65 86
+pair Yo 57 79 0.0=-71 0.3=0
+ok   - no read outside the file
+# checked reads
+ok   - 9 bytes: noOffsetTable
+ok   - U8
+ok   - S8
+ok   - U16
+ok   - S16
+ok   - U32
+ok   - S32
+ok   - IsTag past the end
+ok   - bad at 6
+ok   - the first bad read is kept
+# failures
+ok   - ttcf: collection
+ok   - wOFF: unknownType
+ok   - its tag
+ok   - true: TrueType
+ok   - no maxp: noTable maxp
+ok   - no loca: noTable loca
+ok   - no CFF: noTable CFF
+ok   - no kern: noTable kern
+ok   - not bad
+ok   - three entries in two: shortDirectory
+ok   - its index
+ok   - its offset
+ok   - head past the end: tableOutside head
+ok   - its index
+ok   - its offset
+ok   - head of 20 bytes opened
+ok   - head of 20 bytes: pastEnd head
+ok   - its offset
+ok   - unitsPerEm, which it has
+ok   - OTTO: CFF
+ok   - a bad CFF: badCff
+  why: a CFF table not of version 1
+ok   - 11 bytes: noOffsetTable
+# tables
+ok   - tables
+ok   - Has
+ok   - head
+ok   - head version
+ok   - unitsPerEm
+ok   - xMin
+ok   - yMin
+ok   - xMax
+ok   - yMax
+ok   - indexToLocFormat
+ok   - maxp
+ok   - numGlyphs
+ok   - hhea
+ok   - ascender
+ok   - descender
+ok   - lineGap
+ok   - numHMetrics
+ok   - no advance before hmtx
+ok   - hmtx
+ok   - its length
+ok   - advance 0
+ok   - advance 5, the last's
+ok   - advance past numGlyphs
+ok   - lsb 1
+ok   - lsb 5
+ok   - lsb 299
+ok   - OS/2 version 2
+ok   - its length
+ok   - version
+ok   - weightClass
+ok   - fsType
+ok   - typoAscender
+ok   - typoDescender
+ok   - xHeight
+ok   - capHeight
+ok   - post format 3
+ok   - its format
+ok   - italicAngle
+ok   - underlinePosition
+ok   - underlineThickness
+ok   - isFixedPitch
+ok   - minMemType42
+ok   - maxMemType42
+ok   - format 3 has no names
+ok   - name
+ok   - version
+ok   - count
+ok   - record 0
+ok   - its string
+ok   - record 1
+ok   - its string
+ok   - cmap
+ok   - version
+ok   - count
+ok   - record 0, format 4
+ok   - segments
+ok   - segment 1
+ok   - 1F
+ok   - 20, by delta
+ok   - 22
+ok   - 23, between
+ok   - 41, by range
+ok   - 42, 0 in range
+ok   - 43
+ok   - FFFF
+ok   - 10000, past format 4
+ok   - record 1, format 12
+ok   - groups
+ok   - group 1
+ok   - 40
+ok   - 43
+ok   - 1F601
+ok   - 1F603
+ok   - -1
+ok   - kern
+ok   - version
+ok   - subtables
+ok   - its subtable
+ok   - its pairs
+ok   - pair 2
+ok   - 1 5: 30
+ok   - 1 2: -50
+ok   - 3 2: -10
+ok   - 2 1: none
+ok   - not bad
+ok   - OS/2 version 1
+ok   - its fields
+ok   - no xHeight nor capHeight
+ok   - Apple's kern: no subtables
+ok   - post format 2
+ok   - two names and one cut
+ok   - glyph 0
+ok   - glyph 1
+ok   - glyph 2
+ok   - glyph 3
+ok   - glyph 4, the cut name
+ok   - its index
+ok   - glyph 300
+ok   - not bad
+ok   - OS/2 of 4 bytes
+ok   - its version only
+ok   - post format 2.5
+ok   - glyph 0
+ok   - glyph 1, by 2
+ok   - glyph 2, by 34
+ok   - glyph 5, by 0
+ok   - glyph 10, by -6
+ok   - glyph 299's index
+ok   - glyph 299, past the Macintosh names
+ok   - not bad
+ok   - post format 1
+ok   - glyph 3
+ok   - glyph 257
+ok   - glyph 258
+ok   - MacName 36
+ok   - not bad
+# GSUB
+ok   - no JSTF
+ok   - GSUB
+ok   - scripts
+ok   - script 0
+ok   - its default language system
+ok   - no required feature
+ok   - features 0 and 1
+ok   - language systems
+ok   - language system 0
+ok   - its required feature
+ok   - and feature 0
+ok   - features
+ok   - feature 1
+ok   - its lookup 2
+ok   - lookups
+ok   - lookup 0
+ok   - format 1, its delta as stored
+ok   - 10 by -2
+ok   - 12 by -2
+ok   - 13, not covered
+ok   - 11's coverage index
+ok   - Covered
+ok   - format 2, two substitutes
+ok   - substitute 1
+ok   - 20
+ok   - 25
+ok   - 30, covered with none
+ok   - 21, not covered
+ok   - lookup 1, an extension
+ok   - of type 1
+ok   - 5 by 3
+ok   - a format 2 subtable is no extension
+ok   - lookup 2, ligatures
+ok   - format 1, two sets
+ok   - set 0's ligatures
+ok   - 70 72 73 to 91
+ok   - 71 71 to 92
+ok   - not bad
+# GPOS
+ok   - ValueSize 0
+ok   - ValueSize 5
+ok   - ValueSize F
+ok   - ValueSize FF
+ok   - GPOS
+ok   - lookup 0
+ok   - format 1, values 5 and 2
+ok   - pair sets
+ok   - set 0's pairs
+ok   - pair 1: 47, -20
+ok   - 40 45
+ok   - its values
+ok   - 41 45
+ok   - 40 46: none
+ok   - 42 45: not covered
+ok   - format 2, values 4 and 0
+ok   - 2 by 3 classes
+ok   - 40's class
+ok   - 41's
+ok   - 42's
+ok   - 43's, past format 1's
+ok   - 46's
+ok   - 47's
+ok   - 48's, past format 2's
+ok   - ranges
+ok   - range 1
+ok   - ClassList, format 1
+ok   - ClassList, format 2
+ok   - 50's coverage index
+ok   - 42's
+ok   - Covered
+ok   - CoverageList
+ok   - class 1 by 2
+ok   - 40 45: -11
+ok   - 41 47: -2
+ok   - 50 99: classes 0 0
+ok   - 42 45: not covered
+ok   - lookup 1, an extension
+ok   - of type 2
+ok   - 60 61: -100
+ok   - not bad

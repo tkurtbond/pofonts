@@ -25,8 +25,9 @@ It was written for [polout](../polout), a port of Lout, and moved here
 to be shared with [poroff](../poroff), a port of the Heirloom
 Documentation Tools.
 
-**Status: begun 2026-12-07.** The modules are polout's, moved; their
-split into the reading layer and polout's rules is next. See
+**Status: begun 2026-12-07.** The modules are polout's, moved, and
+split into the reading layer, here, and polout's rules, which are
+polout's `LoutOpenType`; testing on the BSD hosts is next. See
 [PLAN.md](PLAN.md); [AGENTS.md](AGENTS.md) has the working notes.
 
 ## Requirements

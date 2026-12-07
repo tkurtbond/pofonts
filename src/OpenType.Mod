@@ -1,39 +1,27 @@
 MODULE OpenType;
-(* OpenType: what polout needs of an OpenType or TrueType font file, for
-   fonts named by their @Metrics files (PLAN.md, Phase 14.3.2): the
-   table directory and the tables head, hhea, maxp, OS/2, post, name,
-   cmap, hmtx, loca, glyf, kern, GPOS and GSUB, read for the metrics,
-   kerning and ligatures that an AFM file would give, and for the
-   subsets that the back ends embed.
+(* OpenType: an OpenType or TrueType font file's table directory and
+   its tables, read for a program that applies its own rules to them
+   (decision 2): head, maxp, hhea, hmtx, OS/2, post (formats 1, 2, 2.5
+   and 3), name, cmap (formats 4 and 12), loca and glyf, CFF (through
+   OpenTypeCff), kern, and GSUB and GPOS, walked as scripts, language
+   systems, features, lookups and their subtables, with coverage and
+   class definitions, value records, single substitutions, ligatures
+   and pair adjustments.
 
-   It is given the file's bytes and does no input or output, and it
-   imports nothing of Lout's (decision 27), so that poroff may take it
-   for its own fonts. Values are in the font's units (unitsPerEm to
-   the em); Thousandths turns them into an AFM file's.
+   It is given the file's bytes and does no input or output. Open reads
+   only the table directory, and each table is read when the caller
+   asks, so that a caller decides which it needs and in which order it
+   finds what is wrong. Values are in the font's units (unitsPerEm to
+   the em). Offsets given and taken are from the start of the file.
 
    A bad font is never a halt: every read is checked against the
-   file's length, and one outside it reads 0 and sets bad, which Open
-   reports, and which a caller checks after its queries. Rules chosen
-   where the format leaves a choice, so that polout's metrics are the
-   AFM file's that fontforge writes (PLAN.md, 14.3.2):
-
-   - the GSUB and GPOS features are those of script latn, if the table
-     has it, else DFLT, and of its default language;
-   - a pair's kern is the sum, over the kern feature's lookups in
-     LookupList order, of the first value1 XAdvance that a subtable of
-     each gives the pair; the kern table (format 0, its horizontal
-     subtables summed) only when GPOS gives no kern lookup;
-   - liga's ligatures are given in lookup, subtable and ligature set
-     order;
-   - a glyph is found by its name in the CFF table's charset, if the
-     font has CFF outlines and is not CID-keyed, else in post (formats
-     1 and 2), and else through the Unicode of its name (uniXXXX,
-     uXXXX to uXXXXXX, or the Adobe Glyph List's, OpenTypeAgl) in
-     cmap (format 12, else 4); where two glyphs have one name, the
-     first is found (fontforge renames the later ones);
-   - a glyph's box is its outline's: glyf's xMin to yMax for TrueType,
-     and the curves' own, extrema included, for CFF (OpenTypeCff,
-     which runs the charstrings).
+   file's length, and one outside it reads 0, sets bad, and records
+   where in badAt. A failure is given as a kind with a detail (decision
+   3): a table's tag, a directory entry's index, an offset, so that each
+   program gives its own diagnostic. Nothing beyond the file's bounds
+   is checked: a table shorter than its fields, or an offset that leads
+   into another table, is read as it is, and its caller judges it, with
+   the lengths given.
 
    Sources: Apple's TrueType Reference Manual and Microsoft's OpenType
    specification, version 1.9.1, chapters "The OpenType font file",
@@ -51,60 +39,74 @@ CONST
   (* outlines *)
   trueType* = 1; cff* = 2;
 
-  maxTables = 64;
-  gposKern = 1; gsubLiga = 2;
+  (* failure kinds: what Error.kind says *)
+  ok* = 0;
+  noOffsetTable* = 1;   (* fewer than 12 bytes *)
+  unknownType* = 2;     (* tag: the first four bytes *)
+  collection* = 3;      (* a font collection, ttcf *)
+  shortDirectory* = 4;  (* index: the directory entry cut short *)
+  tableOutside* = 5;    (* tag, index: a table that ends past the file *)
+  noTable* = 6;         (* tag: a table the font does not have *)
+  pastEnd* = 7;         (* tag, offset: a read past the file's end *)
+  badCff* = 8;          (* text: OpenTypeCff's reason *)
+
+  (* value record fields, as ValueFormat's bits *)
+  xPlacement* = 1; yPlacement* = 2; xAdvance* = 4; yAdvance* = 8;
 
 TYPE
   Bytes* = Cff.Bytes;
   Ints* = POINTER TO ARRAY OF LONGINT;
-  Name = POINTER TO ARRAY OF CHAR;
-  Names = POINTER TO ARRAY OF Name;
+  Tags = POINTER TO ARRAY OF ARRAY 5 OF CHAR;
 
-  (* liga's ligature of components c[0 .. n-1] into glyph lig *)
-  Ligature* = POINTER TO LigatureDesc;
-  LigatureDesc* = RECORD
-    c-: Ints; n-: LONGINT;
-    lig-: LONGINT;
-    next-: Ligature
+  Error* = RECORD
+    kind*: INTEGER;
+    tag*: ARRAY 5 OF CHAR;   (* "" if none *)
+    index*, offset*: LONGINT;
+    text*: ARRAY 128 OF CHAR
   END;
 
   Font* = POINTER TO FontDesc;
   FontDesc* = RECORD
     data-: Bytes; len-: LONGINT;
     bad-: BOOLEAN;                  (* a read fell outside the file *)
+    badAt-: LONGINT;                (* the first, where it began *)
     outlines-: INTEGER;             (* trueType or cff *)
-    numGlyphs-: LONGINT;
-    (* head *)
-    unitsPerEm-: LONGINT;
+    nTables-: LONGINT;
+    tags: Tags; offs, sizes: Ints;
+    (* head, by ReadHead *)
+    headVersion-, unitsPerEm-: LONGINT;
     xMin-, yMin-, xMax-, yMax-: LONGINT;
-    longLoca: BOOLEAN;
-    (* hhea *)
-    ascender-, descender-, lineGap-: LONGINT;
-    numHMetrics: LONGINT;
-    (* OS/2, if hasOS2; xHeight and capHeight only from version 2 *)
-    hasOS2-: BOOLEAN;
-    os2Version-, weightClass-, fsType-: LONGINT;
+    indexToLocFormat-: LONGINT;
+    (* maxp, by ReadMaxp *)
+    numGlyphs-: LONGINT;
+    (* hhea, by ReadHhea *)
+    ascender-, descender-, lineGap-, numHMetrics-: LONGINT;
+    hmtx: LONGINT;                  (* by ReadHmtx, or -1 *)
+    (* OS/2, by ReadOS2: each field 0 if the table is too short to
+       have it, xHeight and capHeight also if its version is below 2 *)
+    os2Len-, os2Version-, weightClass-, fsType-: LONGINT;
     typoAscender-, typoDescender-: LONGINT;
-    xHeight-, capHeight-: LONGINT;  (* 0 if not given *)
-    (* post *)
+    xHeight-, capHeight-: LONGINT;
+    (* post, by ReadPost: each field 0 if the table is too short *)
+    postLen-, postFormat-: LONGINT; (* the format 10000H times its version *)
     italicAngle-: REAL;
     underlinePosition-, underlineThickness-: LONGINT;
-    isFixedPitch-: BOOLEAN;
-    postFormat-: LONGINT;           (* 10000H times its version *)
-    (* name *)
-    psName-: ARRAY 128 OF CHAR;     (* nameID 6, or "" *)
-    (* the table directory *)
-    nTables: LONGINT;
-    tag: ARRAY maxTables OF ARRAY 5 OF CHAR;
-    off, size: ARRAY maxTables OF LONGINT;
-    hmtx, loca, glyf, glyfLen, cffOff-, cffLen-: LONGINT;
-    cmap4, cmap12: LONGINT;         (* the subtables' offsets, or -1 *)
-    kernTab: LONGINT;               (* the kern table's, or -1 *)
-    kernLookups, ligaLookups: Ints; (* the lookups' offsets *)
-    nKern, nLiga: LONGINT;
-    cffFont-: Cff.Cff;              (* the CFF table, if cff *)
-    names: Names;                   (* each glyph's name, or NIL *)
-    order: Ints                     (* the glyphs in their names' order *)
+    isFixedPitch-, minMemType42-, maxMemType42-: LONGINT;
+    postGlyphs-: LONGINT;           (* format 2's and 2.5's numberOfGlyphs *)
+    postOff, nPostStrs-: LONGINT;
+    postStrs: Ints;                 (* format 2's names, at their lengths *)
+    postCut-: BOOLEAN;              (* format 2's last name is cut short *)
+    (* name, by ReadName *)
+    nameOff, nameVersion-, nameCount-: LONGINT;
+    (* cmap, by ReadCmap *)
+    cmapOff, cmapLen-, cmapVersion-, cmapCount-: LONGINT;
+    (* loca and glyf, by ReadGlyf *)
+    loca, glyf, glyfLen: LONGINT;
+    (* CFF, by ReadCff *)
+    cffOff-, cffLen-: LONGINT;
+    cffFont-: Cff.Cff;
+    (* kern, by ReadKern *)
+    kernOff, kernLen-, kernVersion-, kernTables-: LONGINT
   END;
 
 VAR
@@ -113,19 +115,33 @@ VAR
 
 (* Reading, checked *)
 
-PROCEDURE U8(f: Font; i: LONGINT): LONGINT;
+(* Records a read outside the file, at i *)
+PROCEDURE MarkBad*(f: Font; i: LONGINT);
 BEGIN
-  IF (i < 0) OR (i >= f.len) THEN f.bad := TRUE; RETURN 0 END;
+  IF ~f.bad THEN f.bad := TRUE; f.badAt := i END
+END MarkBad;
+
+PROCEDURE U8*(f: Font; i: LONGINT): LONGINT;
+BEGIN
+  IF (i < 0) OR (i >= f.len) THEN MarkBad(f, i); RETURN 0 END;
   RETURN ORD(f.data[i])
 END U8;
 
-PROCEDURE U16(f: Font; i: LONGINT): LONGINT;
+PROCEDURE S8*(f: Font; i: LONGINT): LONGINT;
+  VAR v: LONGINT;
 BEGIN
-  IF (i < 0) OR (i + 2 > f.len) THEN f.bad := TRUE; RETURN 0 END;
+  v := U8(f, i);
+  IF v >= 128 THEN DEC(v, 256) END;
+  RETURN v
+END S8;
+
+PROCEDURE U16*(f: Font; i: LONGINT): LONGINT;
+BEGIN
+  IF (i < 0) OR (i + 2 > f.len) THEN MarkBad(f, i); RETURN 0 END;
   RETURN ORD(f.data[i]) * 256 + ORD(f.data[i + 1])
 END U16;
 
-PROCEDURE S16(f: Font; i: LONGINT): LONGINT;
+PROCEDURE S16*(f: Font; i: LONGINT): LONGINT;
   VAR v: LONGINT;
 BEGIN
   v := U16(f, i);
@@ -133,13 +149,13 @@ BEGIN
   RETURN v
 END S16;
 
-PROCEDURE U32(f: Font; i: LONGINT): LONGINT;
+PROCEDURE U32*(f: Font; i: LONGINT): LONGINT;
 BEGIN
-  IF (i < 0) OR (i + 4 > f.len) THEN f.bad := TRUE; RETURN 0 END;
+  IF (i < 0) OR (i + 4 > f.len) THEN MarkBad(f, i); RETURN 0 END;
   RETURN U16(f, i) * 65536 + U16(f, i + 2)
 END U32;
 
-PROCEDURE S32(f: Font; i: LONGINT): LONGINT;
+PROCEDURE S32*(f: Font; i: LONGINT): LONGINT;
   VAR v: LONGINT;
 BEGIN
   v := U32(f, i);
@@ -147,32 +163,64 @@ BEGIN
   RETURN v
 END S32;
 
-(* c, twice as long *)
-PROCEDURE Grow(c: Ints): Ints;
-  VAR d: Ints; i: LONGINT;
-BEGIN
-  NEW(d, 2 * LEN(c^));
-  FOR i := 0 TO LEN(c^) - 1 DO d[i] := c[i] END;
-  RETURN d
-END Grow;
-
-(* Whether d[i .. i+3] is t *)
-PROCEDURE IsTag(f: Font; i: LONGINT; t: ARRAY OF CHAR): BOOLEAN;
+(* Whether the four bytes at i are tag t *)
+PROCEDURE IsTag*(f: Font; i: LONGINT; t: ARRAY OF CHAR): BOOLEAN;
   VAR k: LONGINT;
 BEGIN
-  IF (i < 0) OR (i + 4 > f.len) THEN f.bad := TRUE; RETURN FALSE END;
+  IF (i < 0) OR (i + 4 > f.len) THEN MarkBad(f, i); RETURN FALSE END;
   FOR k := 0 TO 3 DO
     IF f.data[i + k] # t[k] THEN RETURN FALSE END
   END;
   RETURN TRUE
 END IsTag;
 
-(* The table tagged t: its offset and length, FALSE if there is none *)
+(* The four bytes at i, as a tag *)
+PROCEDURE GetTag*(f: Font; i: LONGINT; VAR t: ARRAY OF CHAR);
+  VAR k: LONGINT;
+BEGIN
+  FOR k := 0 TO 3 DO t[k] := CHR(U8(f, i + k)) END;
+  t[4] := 0X
+END GetTag;
+
+(* c, twice as long *)
+PROCEDURE Grow*(c: Ints): Ints;
+  VAR d: Ints; i: LONGINT;
+BEGIN
+  NEW(d, 2 * LEN(c^) + 1);
+  FOR i := 0 TO LEN(c^) - 1 DO d[i] := c[i] END;
+  RETURN d
+END Grow;
+
+PROCEDURE Fail(VAR e: Error; kind: INTEGER; tag: ARRAY OF CHAR;
+               index, offset: LONGINT);
+BEGIN
+  e.kind := kind; COPY(tag, e.tag); e.index := index; e.offset := offset;
+  e.text := ""
+END Fail;
+
+(* FALSE, with pastEnd for table t, if a read has fallen outside *)
+PROCEDURE Checked(f: Font; t: ARRAY OF CHAR; VAR e: Error): BOOLEAN;
+BEGIN
+  IF f.bad THEN Fail(e, pastEnd, t, -1, f.badAt); RETURN FALSE END;
+  Fail(e, ok, "", -1, -1);
+  RETURN TRUE
+END Checked;
+
+(* The table directory *)
+
+(* Entry i of the directory: its tag, offset and length *)
+PROCEDURE Entry*(f: Font; i: LONGINT; VAR t: ARRAY OF CHAR; VAR o, n: LONGINT);
+BEGIN
+  COPY(f.tags[i], t); o := f.offs[i]; n := f.sizes[i]
+END Entry;
+
+(* The table tagged t: its offset and length, FALSE if there is none;
+   the first, if the directory names it twice *)
 PROCEDURE Table*(f: Font; t: ARRAY OF CHAR; VAR o, n: LONGINT): BOOLEAN;
   VAR i: LONGINT;
 BEGIN
   FOR i := 0 TO f.nTables - 1 DO
-    IF f.tag[i] = t THEN o := f.off[i]; n := f.size[i]; RETURN TRUE END
+    IF f.tags[i] = t THEN o := f.offs[i]; n := f.sizes[i]; RETURN TRUE END
   END;
   o := -1; n := 0; RETURN FALSE
 END Table;
@@ -183,509 +231,384 @@ PROCEDURE Has*(f: Font; t: ARRAY OF CHAR): BOOLEAN;
 BEGIN RETURN Table(f, t, o, n)
 END Has;
 
-(* v font units in thousandths of an em: truncated toward zero
-   (mode 0), floored (mode -1) or ceiled (mode 1) *)
-PROCEDURE Thousandths*(f: Font; v: LONGINT; mode: INTEGER): LONGINT;
-  VAR p, q: LONGINT;
+(* Opens the font in d[0 .. len-1], given a new f (NEW it, or a record
+   that extends FontDesc), reading its offset table and its table
+   directory: FALSE, with e, if they cannot be read. The tables are
+   read by the Read procedures below. *)
+PROCEDURE Open*(f: Font; d: Bytes; len: LONGINT; VAR e: Error): BOOLEAN;
+  VAR i, r, o, tn, n, k: LONGINT; t: ARRAY 5 OF CHAR;
 BEGIN
-  p := v * 1000; q := p DIV f.unitsPerEm;  (* DIV floors *)
-  IF (q * f.unitsPerEm # p) & ((mode = 1) OR (mode = 0) & (p < 0)) THEN
-    INC(q)
+  f.data := d; f.len := len; f.bad := FALSE; f.badAt := -1;
+  f.nTables := 0; NEW(f.tags, 1); NEW(f.offs, 1); NEW(f.sizes, 1);
+  f.headVersion := 0; f.unitsPerEm := 0; f.xMin := 0; f.yMin := 0;
+  f.xMax := 0; f.yMax := 0; f.indexToLocFormat := 0; f.numGlyphs := 0;
+  f.ascender := 0; f.descender := 0; f.lineGap := 0; f.numHMetrics := 0;
+  f.hmtx := -1;
+  f.os2Len := 0; f.os2Version := 0; f.weightClass := 0; f.fsType := 0;
+  f.typoAscender := 0; f.typoDescender := 0; f.xHeight := 0; f.capHeight := 0;
+  f.postLen := 0; f.postFormat := 0; f.italicAngle := 0;
+  f.underlinePosition := 0; f.underlineThickness := 0; f.isFixedPitch := 0;
+  f.minMemType42 := 0; f.maxMemType42 := 0; f.postGlyphs := 0;
+  f.postOff := -1; f.nPostStrs := 0; f.postStrs := NIL; f.postCut := FALSE;
+  f.nameOff := -1; f.nameVersion := 0; f.nameCount := 0;
+  f.cmapOff := -1; f.cmapLen := 0; f.cmapVersion := 0; f.cmapCount := 0;
+  f.loca := -1; f.glyf := -1; f.glyfLen := 0;
+  f.cffOff := -1; f.cffLen := 0; f.cffFont := NIL;
+  f.kernOff := -1; f.kernLen := 0; f.kernVersion := 0; f.kernTables := 0;
+  IF len < 12 THEN Fail(e, noOffsetTable, "", -1, -1); RETURN FALSE END;
+  IF IsTag(f, 0, "ttcf") THEN Fail(e, collection, "ttcf", -1, 0); RETURN FALSE
+  ELSIF IsTag(f, 0, "OTTO") THEN f.outlines := cff
+  ELSIF (U32(f, 0) = 10000H) OR IsTag(f, 0, "true") THEN f.outlines := trueType
+  ELSE GetTag(f, 0, t); Fail(e, unknownType, t, -1, 0); RETURN FALSE
   END;
-  RETURN q
-END Thousandths;
+  n := U16(f, 4);
+  NEW(f.tags, n + 1); NEW(f.offs, n + 1); NEW(f.sizes, n + 1);
+  FOR i := 0 TO n - 1 DO
+    r := 12 + 16 * i;
+    IF r + 16 > len THEN Fail(e, shortDirectory, "", i, r); RETURN FALSE END;
+    FOR k := 0 TO 3 DO f.tags[i][k] := f.data[r + k] END;
+    f.tags[i][4] := 0X;
+    o := U32(f, r + 8); tn := U32(f, r + 12);
+    IF o + tn > len THEN
+      Fail(e, tableOutside, f.tags[i], i, o); RETURN FALSE
+    END;
+    f.offs[i] := o; f.sizes[i] := tn;
+    f.nTables := i + 1
+  END;
+  Fail(e, ok, "", -1, -1);
+  RETURN TRUE
+END Open;
 
-(* v font units in thousandths of an em, floored (mode -1), ceiled
-   (mode 1) or rounded to the nearest, a half up (mode 0) *)
-PROCEDURE ThousandthsReal*(f: Font; v: LONGREAL; mode: INTEGER): LONGINT;
-  VAR q: LONGREAL; r: LONGINT;
+(* The tables *)
+
+(* head *)
+PROCEDURE ReadHead*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
 BEGIN
-  q := v * 1000 / f.unitsPerEm;
-  IF mode = 0 THEN q := q + 0.5 END;
-  r := ENTIER(q);
-  IF (mode = 1) & (r < q) THEN INC(r) END;
-  RETURN r
-END ThousandthsReal;
+  IF ~Table(f, "head", t, n) THEN Fail(e, noTable, "head", -1, -1); RETURN FALSE END;
+  f.headVersion := U32(f, t);
+  f.unitsPerEm := U16(f, t + 18);
+  f.xMin := S16(f, t + 36); f.yMin := S16(f, t + 38);
+  f.xMax := S16(f, t + 40); f.yMax := S16(f, t + 42);
+  f.indexToLocFormat := S16(f, t + 50);
+  RETURN Checked(f, "head", e)
+END ReadHead;
 
-(* Coverage and class tables *)
-
-(* The coverage index of glyph g in the coverage table at c, or -1 *)
-PROCEDURE Coverage(f: Font; c, g: LONGINT): LONGINT;
-  VAR fmt, n, lo, hi, m, v, r: LONGINT;
+(* maxp *)
+PROCEDURE ReadMaxp*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
 BEGIN
-  fmt := U16(f, c); n := U16(f, c + 2);
-  lo := 0; hi := n;
-  IF fmt = 1 THEN
-    WHILE lo < hi DO
-      m := (lo + hi) DIV 2; v := U16(f, c + 4 + 2 * m);
-      IF v = g THEN RETURN m
-      ELSIF v < g THEN lo := m + 1
-      ELSE hi := m
-      END;
-      IF f.bad THEN RETURN -1 END
+  IF ~Table(f, "maxp", t, n) THEN Fail(e, noTable, "maxp", -1, -1); RETURN FALSE END;
+  f.numGlyphs := U16(f, t + 4);
+  RETURN Checked(f, "maxp", e)
+END ReadMaxp;
+
+(* hhea *)
+PROCEDURE ReadHhea*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
+BEGIN
+  IF ~Table(f, "hhea", t, n) THEN Fail(e, noTable, "hhea", -1, -1); RETURN FALSE END;
+  f.ascender := S16(f, t + 4); f.descender := S16(f, t + 6);
+  f.lineGap := S16(f, t + 8); f.numHMetrics := U16(f, t + 34);
+  RETURN Checked(f, "hhea", e)
+END ReadHhea;
+
+(* hmtx, after ReadMaxp and ReadHhea; its length in n, for the caller to
+   judge against numHMetrics and numGlyphs *)
+PROCEDURE ReadHmtx*(f: Font; VAR n: LONGINT; VAR e: Error): BOOLEAN;
+BEGIN
+  IF ~Table(f, "hmtx", f.hmtx, n) THEN
+    f.hmtx := -1; Fail(e, noTable, "hmtx", -1, -1); RETURN FALSE
+  END;
+  Fail(e, ok, "", -1, -1);
+  RETURN TRUE
+END ReadHmtx;
+
+(* OS/2: each field that the table's length covers; xHeight and
+   capHeight, version 2's, only from version 2 *)
+PROCEDURE ReadOS2*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
+BEGIN
+  IF ~Table(f, "OS/2", t, n) THEN Fail(e, noTable, "OS/2", -1, -1); RETURN FALSE END;
+  f.os2Len := n;
+  IF n >= 2 THEN f.os2Version := U16(f, t) END;
+  IF n >= 6 THEN f.weightClass := U16(f, t + 4) END;
+  IF n >= 10 THEN f.fsType := U16(f, t + 8) END;
+  IF n >= 72 THEN f.typoAscender := S16(f, t + 68); f.typoDescender := S16(f, t + 70) END;
+  IF (f.os2Version >= 2) & (n >= 90) THEN
+    f.xHeight := S16(f, t + 86); f.capHeight := S16(f, t + 88)
+  END;
+  RETURN Checked(f, "OS/2", e)
+END ReadOS2;
+
+(* post: its header's fields that its length covers, and format 2's
+   names, which stop where the table does (postCut if the last is cut
+   short) *)
+PROCEDURE ReadPost*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n, q, end: LONGINT;
+BEGIN
+  IF ~Table(f, "post", t, n) THEN Fail(e, noTable, "post", -1, -1); RETURN FALSE END;
+  f.postOff := t; f.postLen := n;
+  IF n >= 4 THEN f.postFormat := U32(f, t) END;
+  IF n >= 8 THEN f.italicAngle := S32(f, t + 4) / 65536.0 END;
+  IF n >= 10 THEN f.underlinePosition := S16(f, t + 8) END;
+  IF n >= 12 THEN f.underlineThickness := S16(f, t + 10) END;
+  IF n >= 16 THEN f.isFixedPitch := U32(f, t + 12) END;
+  IF n >= 20 THEN f.minMemType42 := U32(f, t + 16) END;
+  IF n >= 24 THEN f.maxMemType42 := U32(f, t + 20) END;
+  IF ((f.postFormat = 20000H) OR (f.postFormat = 25000H)) & (n >= 34) THEN
+    f.postGlyphs := U16(f, t + 32)
+  END;
+  IF (f.postFormat = 20000H) & (n >= 34) THEN
+    end := t + n; q := t + 34 + 2 * f.postGlyphs;
+    NEW(f.postStrs, 64);
+    WHILE (q < end) & ~f.bad & ~f.postCut DO
+      IF q + 1 + U8(f, q) > end THEN f.postCut := TRUE
+      ELSE
+        IF f.nPostStrs = LEN(f.postStrs^) THEN f.postStrs := Grow(f.postStrs) END;
+        f.postStrs[f.nPostStrs] := q; INC(f.nPostStrs);
+        INC(q, 1 + U8(f, q))
+      END
     END
-  ELSIF fmt = 2 THEN
-    WHILE lo < hi DO
-      m := (lo + hi) DIV 2; r := c + 4 + 6 * m;
-      IF g < U16(f, r) THEN hi := m
-      ELSIF g > U16(f, r + 2) THEN lo := m + 1
-      ELSE RETURN U16(f, r + 4) + g - U16(f, r)
-      END;
-      IF f.bad THEN RETURN -1 END
-    END
+  END;
+  RETURN Checked(f, "post", e)
+END ReadPost;
+
+(* The name of the Macintosh standard order's glyph i, "" if none *)
+PROCEDURE MacName*(i: LONGINT; VAR s: ARRAY OF CHAR);
+BEGIN
+  IF (i >= 0) & (i < macN) THEN COPY(mac[i], s) ELSE s[0] := 0X END
+END MacName;
+
+(* Format 2's name k (its index less 258), "" if none *)
+PROCEDURE PostString*(f: Font; k: LONGINT; VAR s: ARRAY OF CHAR);
+  VAR q, n, j: LONGINT;
+BEGIN
+  s[0] := 0X;
+  IF (k < 0) OR (k >= f.nPostStrs) THEN RETURN END;
+  q := f.postStrs[k]; n := U8(f, q);
+  IF n > LEN(s) - 1 THEN n := LEN(s) - 1 END;
+  FOR j := 0 TO n - 1 DO s[j] := f.data[q + 1 + j] END;
+  s[n] := 0X
+END PostString;
+
+(* The index that post gives glyph g, in the Macintosh order (below
+   258) or format 2's names (258 on), -1 if none: g itself in format 1,
+   its entry in format 2, g and its offset in format 2.5 *)
+PROCEDURE PostIndex*(f: Font; g: LONGINT): LONGINT;
+BEGIN
+  IF g < 0 THEN RETURN -1
+  ELSIF f.postFormat = 10000H THEN
+    IF g < macN THEN RETURN g END
+  ELSIF (f.postFormat = 20000H) & (g < f.postGlyphs) THEN
+    RETURN U16(f, f.postOff + 34 + 2 * g)
+  ELSIF (f.postFormat = 25000H) & (g < f.postGlyphs) THEN
+    RETURN g + S8(f, f.postOff + 34 + g)
   END;
   RETURN -1
-END Coverage;
+END PostIndex;
 
-(* The glyphs of the coverage table at c, in index order *)
-PROCEDURE Covered(f: Font; c: LONGINT; VAR gs: Ints; VAR n: LONGINT);
-  VAR fmt, k, i, r, s, e, x: LONGINT;
+(* The name that post gives glyph g, "" if none *)
+PROCEDURE PostName*(f: Font; g: LONGINT; VAR s: ARRAY OF CHAR);
+  VAR x: LONGINT;
 BEGIN
-  fmt := U16(f, c); k := U16(f, c + 2); n := 0;
-  IF fmt = 1 THEN
-    NEW(gs, k + 1);
-    FOR i := 0 TO k - 1 DO gs[i] := U16(f, c + 4 + 2 * i) END;
-    n := k
-  ELSIF fmt = 2 THEN
-    n := 0;
-    FOR i := 0 TO k - 1 DO
-      r := c + 4 + 6 * i; e := U16(f, r + 2); x := U16(f, r + 4);
-      IF x + e - U16(f, r) + 1 > n THEN n := x + e - U16(f, r) + 1 END
-    END;
-    NEW(gs, n + 1);
-    FOR i := 0 TO n - 1 DO gs[i] := -1 END;
-    FOR i := 0 TO k - 1 DO
-      r := c + 4 + 6 * i; s := U16(f, r); e := U16(f, r + 2);
-      x := U16(f, r + 4);
-      WHILE s <= e DO gs[x] := s; INC(s); INC(x) END
+  x := PostIndex(f, g);
+  IF x < 258 THEN MacName(x, s) ELSE PostString(f, x - 258, s) END
+END PostName;
+
+(* name: its records, by NameRecord *)
+PROCEDURE ReadName*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
+BEGIN
+  IF ~Table(f, "name", t, n) THEN Fail(e, noTable, "name", -1, -1); RETURN FALSE END;
+  f.nameOff := t; f.nameVersion := U16(f, t); f.nameCount := U16(f, t + 2);
+  RETURN Checked(f, "name", e)
+END ReadName;
+
+(* name's record i: its platform, encoding, language and name IDs, and
+   where its string is, and its length in bytes *)
+PROCEDURE NameRecord*(f: Font; i: LONGINT;
+                      VAR platform, encoding, language, nameID, o, n: LONGINT);
+  VAR r: LONGINT;
+BEGIN
+  r := f.nameOff + 6 + 12 * i;
+  platform := U16(f, r); encoding := U16(f, r + 2); language := U16(f, r + 4);
+  nameID := U16(f, r + 6); n := U16(f, r + 8);
+  o := f.nameOff + U16(f, f.nameOff + 4) + U16(f, r + 10)
+END NameRecord;
+
+(* cmap: its encoding records, by CmapRecord *)
+PROCEDURE ReadCmap*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
+BEGIN
+  IF ~Table(f, "cmap", t, n) THEN Fail(e, noTable, "cmap", -1, -1); RETURN FALSE END;
+  f.cmapOff := t; f.cmapLen := n;
+  f.cmapVersion := U16(f, t); f.cmapCount := U16(f, t + 2);
+  RETURN Checked(f, "cmap", e)
+END ReadCmap;
+
+(* cmap's encoding record i: its platform and encoding, and where its
+   subtable is *)
+PROCEDURE CmapRecord*(f: Font; i: LONGINT; VAR platform, encoding, o: LONGINT);
+  VAR r: LONGINT;
+BEGIN
+  r := f.cmapOff + 4 + 8 * i;
+  platform := U16(f, r); encoding := U16(f, r + 2);
+  o := f.cmapOff + U32(f, r + 4)
+END CmapRecord;
+
+(* The format of the cmap subtable at o *)
+PROCEDURE CmapFormat*(f: Font; o: LONGINT): LONGINT;
+BEGIN RETURN U16(f, o)
+END CmapFormat;
+
+(* Format 4's segments, at o *)
+PROCEDURE Cmap4Segments*(f: Font; o: LONGINT): LONGINT;
+BEGIN RETURN U16(f, o + 6) DIV 2
+END Cmap4Segments;
+
+(* Format 4's segment i, of n, at o: its codes start to end, its
+   idDelta and idRangeOffset, and where that idRangeOffset is, from
+   which it counts *)
+PROCEDURE Cmap4Segment*(f: Font; o, n, i: LONGINT;
+                        VAR start, end, delta, range, at: LONGINT);
+BEGIN
+  end := U16(f, o + 14 + 2 * i);
+  start := U16(f, o + 16 + 2 * n + 2 * i);
+  delta := U16(f, o + 16 + 4 * n + 2 * i);
+  at := o + 16 + 6 * n + 2 * i;
+  range := U16(f, at)
+END Cmap4Segment;
+
+(* Format 12's groups, at o *)
+PROCEDURE Cmap12Groups*(f: Font; o: LONGINT): LONGINT;
+BEGIN RETURN U32(f, o + 12)
+END Cmap12Groups;
+
+(* Format 12's group i, at o: its codes start to end, and the glyph of
+   start *)
+PROCEDURE Cmap12Group*(f: Font; o, i: LONGINT; VAR start, end, glyph: LONGINT);
+  VAR r: LONGINT;
+BEGIN
+  r := o + 16 + 12 * i;
+  start := U32(f, r); end := U32(f, r + 4); glyph := U32(f, r + 8)
+END Cmap12Group;
+
+(* The glyph that the cmap subtable at o, of format 4 or 12, gives
+   code u, 0 if none *)
+PROCEDURE CmapGlyph*(f: Font; o, u: LONGINT): LONGINT;
+  VAR fmt, n, lo, hi, m, s, e, d, ro, at, g: LONGINT;
+BEGIN
+  fmt := U16(f, o);
+  IF u < 0 THEN RETURN 0
+  ELSIF fmt = 12 THEN
+    n := Cmap12Groups(f, o); lo := 0; hi := n;
+    WHILE (lo < hi) & ~f.bad DO
+      m := (lo + hi) DIV 2; Cmap12Group(f, o, m, s, e, g);
+      IF u < s THEN hi := m
+      ELSIF u > e THEN lo := m + 1
+      ELSE RETURN g + u - s
+      END
     END
-  ELSE NEW(gs, 1)
-  END
-END Covered;
-
-(* The class of glyph g in the class definition at c, 0 if none *)
-PROCEDURE Class(f: Font; c, g: LONGINT): LONGINT;
-  VAR fmt, n, lo, hi, m, r: LONGINT;
-BEGIN
-  fmt := U16(f, c);
-  IF fmt = 1 THEN
-    lo := U16(f, c + 2); n := U16(f, c + 4);
-    IF (g >= lo) & (g < lo + n) THEN RETURN U16(f, c + 6 + 2 * (g - lo)) END
-  ELSIF fmt = 2 THEN
-    n := U16(f, c + 2); lo := 0; hi := n;
-    WHILE lo < hi DO
-      m := (lo + hi) DIV 2; r := c + 4 + 6 * m;
-      IF g < U16(f, r) THEN hi := m
-      ELSIF g > U16(f, r + 2) THEN lo := m + 1
-      ELSE RETURN U16(f, r + 4)
+  ELSIF (fmt = 4) & (u < 65536) THEN
+    n := Cmap4Segments(f, o); m := 0;
+    WHILE (m < n) & ~f.bad DO
+      Cmap4Segment(f, o, n, m, s, e, d, ro, at);
+      IF u <= e THEN
+        IF u < s THEN RETURN 0
+        ELSIF ro = 0 THEN RETURN (u + d) MOD 65536
+        ELSE
+          g := U16(f, at + ro + 2 * (u - s));
+          IF g # 0 THEN g := (g + d) MOD 65536 END;
+          RETURN g
+        END
       END;
-      IF f.bad THEN RETURN 0 END
+      INC(m)
     END
   END;
   RETURN 0
-END Class;
+END CmapGlyph;
 
-(* The number of bytes of a value record of format v *)
-PROCEDURE ValueSize(v: LONGINT): LONGINT;
-  VAR n: LONGINT;
+(* loca and glyf, after ReadHead and ReadMaxp; loca's length in n, for
+   the caller to judge against numGlyphs *)
+PROCEDURE ReadGlyf*(f: Font; VAR n: LONGINT; VAR e: Error): BOOLEAN;
 BEGIN
-  n := 0;
-  WHILE v # 0 DO
-    IF ODD(v) THEN INC(n, 2) END;
-    v := v DIV 2
+  IF ~Table(f, "loca", f.loca, n) THEN Fail(e, noTable, "loca", -1, -1); RETURN FALSE END;
+  IF ~Table(f, "glyf", f.glyf, f.glyfLen) THEN
+    Fail(e, noTable, "glyf", -1, -1); RETURN FALSE
   END;
-  RETURN n
-END ValueSize;
+  Fail(e, ok, "", -1, -1);
+  RETURN TRUE
+END ReadGlyf;
 
-(* The XAdvance of the value record of format v at r, 0 if it has
-   none *)
-PROCEDURE XAdvance(f: Font; v, r: LONGINT): LONGINT;
+(* CFF, through OpenTypeCff *)
+PROCEDURE ReadCff*(f: Font; VAR e: Error): BOOLEAN;
 BEGIN
-  IF ODD(v DIV 4) THEN RETURN S16(f, r + ValueSize(v MOD 4))
-  ELSE RETURN 0
-  END
-END XAdvance;
-
-(* Layout tables: the lookups of one feature *)
-
-(* The offsets of the lookups of feature feat in the layout table at t
-   (GSUB or GPOS), for script latn if it has it, else DFLT, and its
-   default language, in LookupList order; ext is the type of the
-   extension lookup, whose subtables are given as the lookups they
-   hold, of type want *)
-PROCEDURE Lookups(f: Font; t: LONGINT; feat: ARRAY OF CHAR;
-                  want, ext: LONGINT; VAR ls: Ints; VAR n: LONGINT);
-  VAR sl, fl, ll, s, i, k, j, lang, nf, fi, ft, nl, li, nLookups: LONGINT;
-    use: POINTER TO ARRAY OF BOOLEAN;
-BEGIN
-  n := 0; NEW(ls, 1);
-  IF t < 0 THEN RETURN END;
-  sl := t + U16(f, t + 4); fl := t + U16(f, t + 6); ll := t + U16(f, t + 8);
-  (* the script *)
-  s := -1;
-  FOR i := 0 TO U16(f, sl) - 1 DO
-    IF IsTag(f, sl + 2 + 6 * i, "latn") THEN s := sl + U16(f, sl + 6 + 6 * i) END
+  IF ~Table(f, "CFF ", f.cffOff, f.cffLen) THEN
+    Fail(e, noTable, "CFF ", -1, -1); RETURN FALSE
   END;
-  IF s < 0 THEN
-    FOR i := 0 TO U16(f, sl) - 1 DO
-      IF IsTag(f, sl + 2 + 6 * i, "DFLT") THEN
-        s := sl + U16(f, sl + 6 + 6 * i)
-      END
-    END
-  END;
-  IF (s < 0) OR (U16(f, s) = 0) OR f.bad THEN RETURN END;
-  lang := s + U16(f, s);
-  nLookups := U16(f, ll);
-  NEW(use, nLookups + 1);
-  FOR i := 0 TO nLookups - 1 DO use[i] := FALSE END;
-  nf := U16(f, lang + 4);
-  FOR k := 0 TO nf - 1 DO
-    fi := U16(f, lang + 6 + 2 * k);
-    IF fi < U16(f, fl) THEN
-      IF IsTag(f, fl + 2 + 6 * fi, feat) THEN
-        ft := fl + U16(f, fl + 6 + 6 * fi);
-        nl := U16(f, ft + 2);
-        FOR j := 0 TO nl - 1 DO
-          li := U16(f, ft + 4 + 2 * j);
-          IF li < nLookups THEN use[li] := TRUE END
-        END
-      END
-    END;
-    IF f.bad THEN RETURN END
-  END;
-  (* each lookup's subtables, through its extensions *)
-  n := 0;
-  FOR i := 0 TO nLookups - 1 DO
-    IF use[i] THEN INC(n, U16(f, ll + U16(f, ll + 2 + 2 * i) + 4) + 1) END
-  END;
-  NEW(ls, n + 1); n := 0;
-  FOR i := 0 TO nLookups - 1 DO
-    IF use[i] THEN
-      li := ll + U16(f, ll + 2 + 2 * i);
-      (* each lookup is its subtables' offsets, then -1 *)
-      FOR j := 0 TO U16(f, li + 4) - 1 DO
-        s := li + U16(f, li + 6 + 2 * j);
-        IF U16(f, li) = want THEN ls[n] := s; INC(n)
-        ELSIF (U16(f, li) = ext) & (U16(f, s) = 1) & (U16(f, s + 2) = want) THEN
-          ls[n] := s + U32(f, s + 4); INC(n)
-        END
-      END;
-      ls[n] := -1; INC(n)
-    END;
-    IF f.bad THEN n := 0; RETURN END
-  END
-END Lookups;
-
-(* Kerning *)
-
-(* The kern that the pair adjustment subtable at s gives glyphs a and
-   b, and whether it gives them one *)
-PROCEDURE PairPos(f: Font; s, a, b: LONGINT; VAR k: LONGINT): BOOLEAN;
-  VAR fmt, ci, v1, v2, ps, n, lo, hi, m, r, rec, c1, c2, n2: LONGINT;
-BEGIN
-  fmt := U16(f, s);
-  IF (fmt # 1) & (fmt # 2) THEN RETURN FALSE END;
-  ci := Coverage(f, s + U16(f, s + 2), a);
-  IF ci < 0 THEN RETURN FALSE END;
-  v1 := U16(f, s + 4); v2 := U16(f, s + 6);
-  IF fmt = 1 THEN
-    IF ci >= U16(f, s + 8) THEN RETURN FALSE END;
-    ps := s + U16(f, s + 10 + 2 * ci);
-    n := U16(f, ps);
-    rec := 2 + ValueSize(v1) + ValueSize(v2);
-    lo := 0; hi := n;
-    WHILE lo < hi DO
-      m := (lo + hi) DIV 2; r := ps + 2 + rec * m;
-      IF U16(f, r) = b THEN k := XAdvance(f, v1, r + 2); RETURN TRUE
-      ELSIF U16(f, r) < b THEN lo := m + 1
-      ELSE hi := m
-      END;
-      IF f.bad THEN RETURN FALSE END
-    END;
+  IF ~Cff.Open(f.data, f.cffOff, f.cffLen, f.cffFont, e.text) THEN
+    e.kind := badCff; e.tag := "CFF "; e.index := -1; e.offset := f.cffOff;
+    f.cffFont := NIL;
     RETURN FALSE
-  ELSE
-    c1 := Class(f, s + U16(f, s + 8), a);
-    c2 := Class(f, s + U16(f, s + 10), b);
-    n2 := U16(f, s + 14);
-    IF (c1 >= U16(f, s + 12)) OR (c2 >= n2) THEN RETURN FALSE END;
-    rec := ValueSize(v1) + ValueSize(v2);
-    k := XAdvance(f, v1, s + 16 + (c1 * n2 + c2) * rec);
-    RETURN TRUE
-  END
-END PairPos;
-
-(* The kern of glyphs a and b, in font units, 0 if none *)
-PROCEDURE Kern*(f: Font; a, b: LONGINT): LONGINT;
-  VAR sum, k, i, n, nt, t, len, cov, lo, hi, m, r, key, x: LONGINT;
-    done: BOOLEAN;
-BEGIN
-  sum := 0;
-  IF f.nKern > 0 THEN
-    i := 0; done := FALSE;
-    WHILE i < f.nKern DO
-      IF f.kernLookups[i] = -1 THEN done := FALSE
-      ELSIF ~done & PairPos(f, f.kernLookups[i], a, b, k) THEN
-        INC(sum, k); done := TRUE
-      END;
-      INC(i)
-    END
-  ELSIF f.kernTab >= 0 THEN
-    nt := U16(f, f.kernTab + 2); t := f.kernTab + 4;
-    key := a * 65536 + b;
-    FOR i := 0 TO nt - 1 DO
-      len := U16(f, t + 2); cov := U16(f, t + 4);
-      (* format 0, horizontal, neither minimum nor cross-stream *)
-      IF (cov DIV 256 = 0) & (cov MOD 8 = 1) THEN
-        n := U16(f, t + 6); lo := 0; hi := n;
-        WHILE lo < hi DO
-          m := (lo + hi) DIV 2; r := t + 14 + 6 * m;
-          x := U16(f, r) * 65536 + U16(f, r + 2);
-          IF x = key THEN INC(sum, S16(f, r + 4)); lo := hi
-          ELSIF x < key THEN lo := m + 1
-          ELSE hi := m
-          END;
-          IF f.bad THEN RETURN 0 END
-        END
-      END;
-      IF len < 6 THEN RETURN sum END;
-      INC(t, len)
-    END
   END;
-  RETURN sum
-END Kern;
+  Fail(e, ok, "", -1, -1);
+  RETURN TRUE
+END ReadCff;
 
-(* Ligatures *)
-
-(* liga's ligatures, in lookup, subtable and ligature set order *)
-PROCEDURE Ligatures*(f: Font): Ligature;
-  VAR head, tail, l: Ligature; i, s, set, nset, n, k, j, lg, cn, x: LONGINT;
-    gs: Ints;
-BEGIN
-  head := NIL; tail := NIL;
-  FOR i := 0 TO f.nLiga - 1 DO
-    s := f.ligaLookups[i];
-    IF (s >= 0) & (U16(f, s) = 1) THEN
-      Covered(f, s + U16(f, s + 2), gs, n);
-      nset := U16(f, s + 4);
-      FOR k := 0 TO nset - 1 DO
-        set := s + U16(f, s + 6 + 2 * k);
-        FOR j := 0 TO U16(f, set) - 1 DO
-          lg := set + U16(f, set + 2 + 2 * j);
-          cn := U16(f, lg + 2);
-          IF (k < n) & (gs[k] >= 0) & (cn >= 1) & ~f.bad THEN
-            NEW(l); l.n := cn; NEW(l.c, cn); l.c[0] := gs[k];
-            FOR x := 1 TO cn - 1 DO l.c[x] := U16(f, lg + 2 + 2 * x) END;
-            l.lig := U16(f, lg); l.next := NIL;
-            IF tail = NIL THEN head := l ELSE tail.next := l END;
-            tail := l
-          END
-        END
-      END
-    END
-  END;
-  RETURN head
-END Ligatures;
+(* The CFF table, after ReadCff; NIL if there is none *)
+PROCEDURE CffOf*(f: Font): Cff.Cff;
+BEGIN RETURN f.cffFont
+END CffOf;
 
 (* Glyphs *)
 
-(* The advance width of glyph g *)
+(* The advance width of glyph g, after ReadHmtx *)
 PROCEDURE Advance*(f: Font; g: LONGINT): LONGINT;
 BEGIN
-  IF (g < 0) OR (g >= f.numGlyphs) THEN RETURN 0
+  IF (g < 0) OR (g >= f.numGlyphs) OR (f.hmtx < 0) OR (f.numHMetrics <= 0) THEN
+    RETURN 0
   ELSIF g < f.numHMetrics THEN RETURN U16(f, f.hmtx + 4 * g)
   ELSE RETURN U16(f, f.hmtx + 4 * (f.numHMetrics - 1))
   END
 END Advance;
 
-(* Where glyph g's data is in glyf, and its length, 0 if empty *)
+(* The left side bearing of glyph g, after ReadHmtx *)
+PROCEDURE Lsb*(f: Font; g: LONGINT): LONGINT;
+BEGIN
+  IF (g < 0) OR (g >= f.numGlyphs) OR (f.hmtx < 0) OR (f.numHMetrics <= 0) THEN
+    RETURN 0
+  ELSIF g < f.numHMetrics THEN RETURN S16(f, f.hmtx + 4 * g + 2)
+  ELSE RETURN S16(f, f.hmtx + 4 * f.numHMetrics + 2 * (g - f.numHMetrics))
+  END
+END Lsb;
+
+(* Where glyph g's data is in glyf, after ReadGlyf, and its length, 0
+   if it is empty *)
 PROCEDURE GlyfData*(f: Font; g: LONGINT; VAR o, n: LONGINT);
   VAR a, b: LONGINT;
 BEGIN
   o := 0; n := 0;
-  IF (f.outlines # trueType) OR (g < 0) OR (g >= f.numGlyphs) THEN RETURN END;
-  IF f.longLoca THEN a := U32(f, f.loca + 4 * g); b := U32(f, f.loca + 4 * g + 4)
+  IF (f.loca < 0) OR (g < 0) OR (g >= f.numGlyphs) THEN RETURN END;
+  IF f.indexToLocFormat = 1 THEN
+    a := U32(f, f.loca + 4 * g); b := U32(f, f.loca + 4 * g + 4)
   ELSE a := 2 * U16(f, f.loca + 2 * g); b := 2 * U16(f, f.loca + 2 * g + 2)
   END;
   IF (b > a) & (b <= f.glyfLen) THEN o := f.glyf + a; n := b - a
-  ELSIF b # a THEN f.bad := TRUE
+  ELSIF b # a THEN MarkBad(f, f.glyf + a)
   END
 END GlyfData;
 
-(* Bounding boxes: of the outlines' curves, as fontforge's AFM files
-   give them, not of their points, as glyf's headers do *)
-
-TYPE
-  Bounds = RECORD
-    empty: BOOLEAN;
-    x0, y0, x1, y1: LONGREAL
-  END;
-  Matrix = RECORD a, b, c, d, e, f: LONGREAL END;  (* x' = ax + cy + e *)
-
-PROCEDURE Include(VAR bb: Bounds; x, y: LONGREAL);
-BEGIN
-  IF bb.empty THEN bb.x0 := x; bb.x1 := x; bb.y0 := y; bb.y1 := y; bb.empty := FALSE
-  ELSE
-    IF x < bb.x0 THEN bb.x0 := x END; IF x > bb.x1 THEN bb.x1 := x END;
-    IF y < bb.y0 THEN bb.y0 := y END; IF y > bb.y1 THEN bb.y1 := y END
-  END
-END Include;
-
-(* The extremum of a quadratic's coordinates p0, p1, p2 inside the
-   curve, in v, and whether it has one *)
-PROCEDURE Extremum(p0, p1, p2: LONGREAL; VAR v: LONGREAL): BOOLEAN;
-  VAR d, t: LONGREAL;
-BEGIN
-  d := p0 - 2 * p1 + p2;
-  IF d = 0 THEN RETURN FALSE END;
-  t := (p0 - p1) / d;
-  IF (t <= 0) OR (t >= 1) THEN RETURN FALSE END;
-  v := (1 - t) * (1 - t) * p0 + 2 * t * (1 - t) * p1 + t * t * p2;
-  RETURN TRUE
-END Extremum;
-
-(* The quadratic from (x0, y0) through control (x1, y1) to (x2, y2) *)
-PROCEDURE Quad(VAR bb: Bounds; x0, y0, x1, y1, x2, y2: LONGREAL);
-  VAR v: LONGREAL;
-BEGIN
-  Include(bb, x2, y2);
-  IF Extremum(x0, x1, x2, v) THEN Include(bb, v, y0) END;
-  IF Extremum(y0, y1, y2, v) THEN Include(bb, x0, v) END
-END Quad;
-
-(* Glyph g's outline added to bb, through m; depth limits composites
-   that name themselves *)
-PROCEDURE AddGlyph(f: Font; g: LONGINT; m: Matrix; depth: INTEGER;
-                   VAR bb: Bounds);
-  CONST maxPoints = 65536;
-  VAR o, len, nc, np, p, i, j, k, s, e, fl, rep, v, flags, x, y: LONGINT;
-    xs, ys, ons: Ints; px, py, sx, sy, cx, cy, qx, qy, ux, uy: LONGREAL;
-    ctrl: BOOLEAN; n: Matrix; a, b, c, d: LONGREAL;
-
-  PROCEDURE T(x, y: LONGREAL; VAR u, v: LONGREAL);
-  BEGIN u := m.a * x + m.c * y + m.e; v := m.b * x + m.d * y + m.f
-  END T;
-
-  PROCEDURE F2Dot14(i: LONGINT): LONGREAL;
-  BEGIN RETURN S16(f, i) / 16384.0
-  END F2Dot14;
-
-BEGIN
-  GlyfData(f, g, o, len);
-  IF (len < 10) OR (depth > 16) OR f.bad THEN RETURN END;
-  nc := S16(f, o);
-  IF nc >= 0 THEN
-    IF nc = 0 THEN RETURN END;
-    np := U16(f, o + 10 + 2 * (nc - 1)) + 1;
-    p := o + 10 + 2 * nc;
-    p := p + 2 + U16(f, p);  (* past the instructions *)
-    NEW(xs, np); NEW(ys, np); NEW(ons, np);
-    (* the flags, with their repeats *)
-    i := 0;
-    WHILE (i < np) & ~f.bad DO
-      fl := U8(f, p); INC(p); rep := 0;
-      IF ODD(fl DIV 8) THEN rep := U8(f, p); INC(p) END;
-      REPEAT ons[i] := fl; INC(i); DEC(rep) UNTIL (rep < 0) OR (i >= np)
-    END;
-    v := 0;
-    FOR i := 0 TO np - 1 DO
-      fl := ons[i];
-      IF ODD(fl DIV 2) THEN
-        IF ODD(fl DIV 16) THEN INC(v, U8(f, p)) ELSE DEC(v, U8(f, p)) END;
-        INC(p)
-      ELSIF ~ODD(fl DIV 16) THEN INC(v, S16(f, p)); INC(p, 2)
-      END;
-      xs[i] := v
-    END;
-    v := 0;
-    FOR i := 0 TO np - 1 DO
-      fl := ons[i];
-      IF ODD(fl DIV 4) THEN
-        IF ODD(fl DIV 32) THEN INC(v, U8(f, p)) ELSE DEC(v, U8(f, p)) END;
-        INC(p)
-      ELSIF ~ODD(fl DIV 32) THEN INC(v, S16(f, p)); INC(p, 2)
-      END;
-      ys[i] := v
-    END;
-    IF p > o + len THEN f.bad := TRUE END;
-    IF f.bad THEN RETURN END;
-    (* each contour, from an on-curve point, or from the midpoint of its
-       last and first if it has none; one of a single point draws
-       nothing (it is there for hinting), and fontforge leaves it out *)
-    s := 0;
-    FOR k := 0 TO nc - 1 DO
-      e := U16(f, o + 10 + 2 * k);
-      IF (e < s) OR (e >= np) THEN f.bad := TRUE; RETURN END;
-      IF e = s THEN (* a single point *)
-      ELSE
-        j := s; WHILE (j <= e) & ~ODD(ons[j]) DO INC(j) END;
-        IF j <= e THEN T(xs[j], ys[j], sx, sy)
-        ELSE
-          T(xs[e], ys[e], px, py); T(xs[s], ys[s], qx, qy);
-          sx := (px + qx) / 2; sy := (py + qy) / 2; j := s - 1
-        END;
-        Include(bb, sx, sy);
-        px := sx; py := sy; ctrl := FALSE;
-        FOR i := 1 TO e - s + 1 DO
-          x := s + (j - s + i) MOD (e - s + 1);
-          T(xs[x], ys[x], qx, qy);
-          IF ODD(ons[x]) THEN
-            IF ctrl THEN Quad(bb, px, py, cx, cy, qx, qy) ELSE Include(bb, qx, qy) END;
-            px := qx; py := qy; ctrl := FALSE
-          ELSIF ctrl THEN
-            ux := (cx + qx) / 2; uy := (cy + qy) / 2;
-            Quad(bb, px, py, cx, cy, ux, uy);
-            px := ux; py := uy; cx := qx; cy := qy
-          ELSE cx := qx; cy := qy; ctrl := TRUE
-          END
-        END;
-        IF ctrl THEN Quad(bb, px, py, cx, cy, sx, sy) END
-      END;
-      s := e + 1
-    END
-  ELSE
-    p := o + 10;
-    REPEAT
-      flags := U16(f, p); g := U16(f, p + 2); INC(p, 4);
-      IF ODD(flags) THEN x := S16(f, p); y := S16(f, p + 2); INC(p, 4)
-      ELSE
-        x := U8(f, p); y := U8(f, p + 1); INC(p, 2);
-        IF x >= 128 THEN DEC(x, 256) END; IF y >= 128 THEN DEC(y, 256) END
-      END;
-      IF ~ODD(flags DIV 2) THEN x := 0; y := 0 END;  (* points matched: not done *)
-      a := 1; b := 0; c := 0; d := 1;
-      IF ODD(flags DIV 8) THEN a := F2Dot14(p); d := a; INC(p, 2)
-      ELSIF ODD(flags DIV 40H) THEN a := F2Dot14(p); d := F2Dot14(p + 2); INC(p, 4)
-      ELSIF ODD(flags DIV 80H) THEN
-        a := F2Dot14(p); b := F2Dot14(p + 2); c := F2Dot14(p + 4);
-        d := F2Dot14(p + 6); INC(p, 8)
-      END;
-      (* m after the component's own transformation *)
-      n.a := m.a * a + m.c * b; n.b := m.b * a + m.d * b;
-      n.c := m.a * c + m.c * d; n.d := m.b * c + m.d * d;
-      T(x, y, n.e, n.f);
-      AddGlyph(f, g, n, depth + 1, bb)
-    UNTIL ~ODD(flags DIV 20H) OR (p >= o + len) OR f.bad
-  END
-END AddGlyph;
-
-(* The CFF table, for a subset; NIL if the outlines are TrueType's *)
-PROCEDURE CffOf*(f: Font): Cff.Cff;
-BEGIN RETURN f.cffFont
-END CffOf;
-
-(* Glyph g's bounding box, all 0 if it is empty; FALSE if its outline
-   cannot be read (a CFF charstring that cannot be run) *)
-PROCEDURE Box*(f: Font; g: LONGINT; VAR x0, y0, x1, y1: LONGREAL): BOOLEAN;
-  VAR bb: Bounds; m: Matrix;
+(* The box that glyph g's header in glyf gives, FALSE if it is empty *)
+PROCEDURE GlyfBox*(f: Font; g: LONGINT; VAR x0, y0, x1, y1: LONGINT): BOOLEAN;
+  VAR o, n: LONGINT;
 BEGIN
   x0 := 0; y0 := 0; x1 := 0; y1 := 0;
-  IF f.outlines = cff THEN RETURN Cff.Box(f.cffFont, g, x0, y0, x1, y1) END;
-  m.a := 1; m.b := 0; m.c := 0; m.d := 1; m.e := 0; m.f := 0;
-  bb.empty := TRUE;
-  AddGlyph(f, g, m, 0, bb);
-  IF ~bb.empty THEN x0 := bb.x0; y0 := bb.y0; x1 := bb.x1; y1 := bb.y1 END;
+  GlyfData(f, g, o, n);
+  IF n < 10 THEN RETURN FALSE END;
+  x0 := S16(f, o + 2); y0 := S16(f, o + 4); x1 := S16(f, o + 6); y1 := S16(f, o + 8);
   RETURN TRUE
-END Box;
+END GlyfBox;
 
 (* The components of glyph g, if it is a composite: c[0 .. n-1] *)
 PROCEDURE Components*(f: Font; g: LONGINT; VAR c: Ints; VAR n: LONGINT);
@@ -708,56 +631,8 @@ BEGIN
   UNTIL ~ODD(flags DIV 20H) OR (p >= o + len) OR f.bad
 END Components;
 
-(* Glyph names *)
-
-(* Glyph g's name, "" if the font gives none *)
-PROCEDURE GlyphName*(f: Font; g: LONGINT; VAR s: ARRAY OF CHAR);
-BEGIN
-  IF (f.names # NIL) & (g >= 0) & (g < f.numGlyphs) & (f.names[g] # NIL) THEN
-    COPY(f.names[g]^, s)
-  ELSE s[0] := 0X
-  END
-END GlyphName;
-
-(* The glyph that cmap gives Unicode u, 0 if none *)
-PROCEDURE Lookup*(f: Font; u: LONGINT): LONGINT;
-  VAR c, n, lo, hi, m, r, seg, i, s, e, ro, g: LONGINT;
-BEGIN
-  IF u < 0 THEN RETURN 0 END;
-  IF f.cmap12 >= 0 THEN
-    c := f.cmap12; n := U32(f, c + 12); lo := 0; hi := n;
-    WHILE lo < hi DO
-      m := (lo + hi) DIV 2; r := c + 16 + 12 * m;
-      IF u < U32(f, r) THEN hi := m
-      ELSIF u > U32(f, r + 4) THEN lo := m + 1
-      ELSE g := U32(f, r + 8) + u - U32(f, r);
-        IF g < f.numGlyphs THEN RETURN g ELSE RETURN 0 END
-      END;
-      IF f.bad THEN RETURN 0 END
-    END
-  ELSIF (f.cmap4 >= 0) & (u < 65536) THEN
-    c := f.cmap4; seg := U16(f, c + 6) DIV 2;
-    FOR i := 0 TO seg - 1 DO
-      e := U16(f, c + 14 + 2 * i);
-      IF u <= e THEN
-        s := U16(f, c + 16 + 2 * seg + 2 * i);
-        IF u < s THEN RETURN 0 END;
-        r := c + 16 + 6 * seg + 2 * i;  (* idRangeOffset[i] *)
-        ro := U16(f, r);
-        IF ro = 0 THEN g := (u + U16(f, c + 16 + 4 * seg + 2 * i)) MOD 65536
-        ELSE
-          g := U16(f, r + ro + 2 * (u - s));
-          IF g # 0 THEN g := (g + U16(f, c + 16 + 4 * seg + 2 * i)) MOD 65536 END
-        END;
-        IF f.bad OR (g >= f.numGlyphs) THEN RETURN 0 ELSE RETURN g END
-      END
-    END
-  END;
-  RETURN 0
-END Lookup;
-
-(* The value of hexadecimal digits s[i .. j-1], -1 if one is not an
-   upper case hexadecimal digit *)
+(* Hexadecimal digits s[i .. j-1]'s value, -1 if one is not an upper
+   case hexadecimal digit *)
 PROCEDURE Hex(VAR s: ARRAY OF CHAR; i, j: LONGINT): LONGINT;
   VAR v: LONGINT;
 BEGIN
@@ -791,293 +666,512 @@ BEGIN
   RETURN v
 END NameUnicode;
 
-(* Sorting the glyphs by name, for GlyphByName *)
-PROCEDURE SortNames(f: Font);
-  VAR a, b, t: Ints; w, i, lo, mid, hi, p, q, k: LONGINT;
+(* The kern table: version 0's, Microsoft's, whose subtables are given
+   by KernSubtable; Apple's version 1 is read as no subtables *)
+PROCEDURE ReadKern*(f: Font; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
+BEGIN
+  IF ~Table(f, "kern", t, n) THEN Fail(e, noTable, "kern", -1, -1); RETURN FALSE END;
+  f.kernOff := t; f.kernLen := n;
+  f.kernVersion := U16(f, t);
+  IF f.kernVersion = 0 THEN f.kernTables := U16(f, t + 2) ELSE f.kernTables := 0 END;
+  RETURN Checked(f, "kern", e)
+END ReadKern;
 
-  PROCEDURE Le(x, y: LONGINT): BOOLEAN;
-  BEGIN RETURN f.names[x]^ <= f.names[y]^
-  END Le;
+(* Where the kern table's first subtable is, after ReadKern; the next
+   is at its offset plus its length *)
+PROCEDURE KernFirst*(f: Font): LONGINT;
+BEGIN RETURN f.kernOff + 4
+END KernFirst;
+
+(* The kern subtable at o: its version, length and coverage (its
+   format is coverage DIV 256; bit 0 horizontal, 1 minimum, 2 cross
+   stream, 3 override) *)
+PROCEDURE KernSubtable*(f: Font; o: LONGINT; VAR version, length, coverage: LONGINT);
+BEGIN
+  version := U16(f, o); length := U16(f, o + 2); coverage := U16(f, o + 4)
+END KernSubtable;
+
+(* Format 0's pairs, in the subtable at o *)
+PROCEDURE KernPairs*(f: Font; o: LONGINT): LONGINT;
+BEGIN RETURN U16(f, o + 6)
+END KernPairs;
+
+(* Format 0's pair i, in the subtable at o *)
+PROCEDURE KernPair*(f: Font; o, i: LONGINT; VAR left, right, value: LONGINT);
+  VAR r: LONGINT;
+BEGIN
+  r := o + 14 + 6 * i;
+  left := U16(f, r); right := U16(f, r + 2); value := S16(f, r + 4)
+END KernPair;
+
+(* Format 0's value for glyphs a and b, in the subtable at o, by binary
+   search of its pairs (which the format sorts), and whether it has
+   one *)
+PROCEDURE KernPairValue*(f: Font; o, a, b: LONGINT; VAR v: LONGINT): BOOLEAN;
+  VAR lo, hi, m, l, r, key, x: LONGINT;
+BEGIN
+  v := 0; key := a * 65536 + b;
+  lo := 0; hi := KernPairs(f, o);
+  WHILE (lo < hi) & ~f.bad DO
+    m := (lo + hi) DIV 2; KernPair(f, o, m, l, r, x);
+    IF l * 65536 + r = key THEN v := x; RETURN TRUE
+    ELSIF l * 65536 + r < key THEN lo := m + 1
+    ELSE hi := m
+    END
+  END;
+  RETURN FALSE
+END KernPairValue;
+
+(* GSUB and GPOS *)
+
+(* Layout table tag, GSUB or GPOS: its version (10000H times it) and
+   where its script, feature and lookup lists are, each -1 if its
+   offset is 0 *)
+PROCEDURE Layout*(f: Font; tag: ARRAY OF CHAR; VAR version, scripts, features,
+                  lookups: LONGINT; VAR e: Error): BOOLEAN;
+  VAR t, n: LONGINT;
+
+  PROCEDURE At(o: LONGINT): LONGINT;
+    VAR v: LONGINT;
+  BEGIN
+    v := U16(f, t + o);
+    IF v = 0 THEN RETURN -1 ELSE RETURN t + v END
+  END At;
 
 BEGIN
-  NEW(a, f.numGlyphs + 1); NEW(b, f.numGlyphs + 1);
-  k := 0;
-  FOR i := 0 TO f.numGlyphs - 1 DO
-    IF f.names[i] # NIL THEN a[k] := i; INC(k) END
-  END;
-  w := 1;
-  WHILE w < k DO
-    lo := 0;
-    WHILE lo < k DO
-      mid := lo + w; IF mid > k THEN mid := k END;
-      hi := lo + 2 * w; IF hi > k THEN hi := k END;
-      p := lo; q := mid; i := lo;
-      WHILE i < hi DO
-        IF (q >= hi) OR (p < mid) & Le(a[p], a[q]) THEN b[i] := a[p]; INC(p)
-        ELSE b[i] := a[q]; INC(q)
-        END;
-        INC(i)
-      END;
-      lo := hi
-    END;
-    t := a; a := b; b := t; w := 2 * w
-  END;
-  NEW(f.order, k + 1);
-  FOR i := 0 TO k - 1 DO f.order[i] := a[i] END;
-  f.order[k] := -1
-END SortNames;
+  version := 0; scripts := -1; features := -1; lookups := -1;
+  IF ~Table(f, tag, t, n) THEN Fail(e, noTable, tag, -1, -1); RETURN FALSE END;
+  version := U32(f, t);
+  scripts := At(4); features := At(6); lookups := At(8);
+  RETURN Checked(f, tag, e)
+END Layout;
 
-(* The glyph named s: by its name, if the font names its glyphs, else
-   through its Unicode and cmap; 0 (.notdef) if none *)
-PROCEDURE GlyphByName*(f: Font; s: ARRAY OF CHAR): LONGINT;
-  VAR lo, hi, m, n: LONGINT;
+(* The script list at sl: its scripts, and script i's tag and where
+   its table is *)
+PROCEDURE ScriptCount*(f: Font; sl: LONGINT): LONGINT;
 BEGIN
-  IF f.names # NIL THEN
-    IF f.order = NIL THEN SortNames(f) END;
-    n := LEN(f.order^) - 1; lo := 0; hi := n;
-    WHILE lo < hi DO
-      m := (lo + hi) DIV 2;
-      IF f.names[f.order[m]]^ < s THEN lo := m + 1 ELSE hi := m END
-    END;
-    IF (lo < n) & (f.names[f.order[lo]]^ = s) THEN RETURN f.order[lo] END
-  END;
-  RETURN Lookup(f, NameUnicode(s))
-END GlyphByName;
+  IF sl < 0 THEN RETURN 0 ELSE RETURN U16(f, sl) END
+END ScriptCount;
 
-(* Opening *)
-
-PROCEDURE NewName(s: ARRAY OF CHAR): Name;
-  VAR n, i: LONGINT; r: Name;
+PROCEDURE Script*(f: Font; sl, i: LONGINT; VAR tag: ARRAY OF CHAR; VAR s: LONGINT);
 BEGIN
-  n := 0; WHILE (n < LEN(s)) & (s[n] # 0X) DO INC(n) END;
-  NEW(r, n + 1);
-  FOR i := 0 TO n - 1 DO r[i] := s[i] END;
-  r[n] := 0X;
-  RETURN r
-END NewName;
+  GetTag(f, sl + 2 + 6 * i, tag); s := sl + U16(f, sl + 6 + 6 * i)
+END Script;
 
-(* post's glyph names, of format 1 or 2 *)
-PROCEDURE ReadPostNames(f: Font; p, plen: LONGINT);
-  VAR i, n, k, x, q, end, j: LONGINT; str: Ints; nm: Name;
+(* The script at s: its default language system, -1 if none, and its
+   others, language system i's tag and where its table is *)
+PROCEDURE DefaultLangSys*(f: Font; s: LONGINT): LONGINT;
+  VAR v: LONGINT;
 BEGIN
-  NEW(f.names, f.numGlyphs + 1);
-  FOR i := 0 TO f.numGlyphs - 1 DO f.names[i] := NIL END;
-  IF f.postFormat = 10000H THEN
-    FOR i := 0 TO f.numGlyphs - 1 DO
-      IF i < macN THEN f.names[i] := NewName(mac[i]) END
-    END
-  ELSE  (* 20000H *)
-    n := U16(f, p + 32);
-    IF n > f.numGlyphs THEN n := f.numGlyphs END;
-    (* the Pascal strings after the indexes, in order *)
-    end := p + plen; q := p + 34 + 2 * U16(f, p + 32);
-    k := 0; NEW(str, 64);
-    WHILE (q < end) & ~f.bad DO
-      IF k = LEN(str^) THEN str := Grow(str) END;
-      str[k] := q; INC(k);
-      INC(q, 1 + U8(f, q))
-    END;
-    IF q > end THEN f.bad := TRUE END;
-    FOR i := 0 TO n - 1 DO
-      x := U16(f, p + 34 + 2 * i);
-      IF x < 258 THEN f.names[i] := NewName(mac[x])
-      ELSIF x - 258 < k THEN
-        q := str[x - 258]; NEW(nm, U8(f, q) + 1);
-        FOR j := 0 TO U8(f, q) - 1 DO nm[j] := f.data[q + 1 + j] END;
-        nm[U8(f, q)] := 0X;
-        f.names[i] := nm
-      END
-    END
-  END
-END ReadPostNames;
+  v := U16(f, s);
+  IF v = 0 THEN RETURN -1 ELSE RETURN s + v END
+END DefaultLangSys;
 
-(* The CFF table's glyph names, which are the font's, whatever post
-   says, as fontforge takes them *)
-PROCEDURE ReadCffNames(f: Font);
-  VAR i: LONGINT; s: ARRAY 256 OF CHAR;
+PROCEDURE LangSysCount*(f: Font; s: LONGINT): LONGINT;
+BEGIN RETURN U16(f, s + 2)
+END LangSysCount;
+
+PROCEDURE LangSys*(f: Font; s, i: LONGINT; VAR tag: ARRAY OF CHAR; VAR ls: LONGINT);
 BEGIN
-  NEW(f.names, f.numGlyphs + 1); f.order := NIL;
-  FOR i := 0 TO f.numGlyphs - 1 DO
-    Cff.GlyphName(f.cffFont, i, s);
-    IF s # "" THEN f.names[i] := NewName(s) ELSE f.names[i] := NIL END
-  END;
-  IF f.cffFont.bad THEN f.bad := TRUE END
-END ReadCffNames;
+  GetTag(f, s + 4 + 6 * i, tag); ls := s + U16(f, s + 8 + 6 * i)
+END LangSys;
 
-(* name's PostScript name (nameID 6): Windows's, in UTF-16, of which
-   only ASCII is kept, else Macintosh's *)
-PROCEDURE ReadName(f: Font; t: LONGINT);
-  VAR n, so, i, r, best, plat, ln, o, k, j: LONGINT;
+(* The language system at ls: its required feature's index, -1 if
+   none, and its features' indexes *)
+PROCEDURE RequiredFeature*(f: Font; ls: LONGINT): LONGINT;
+  VAR v: LONGINT;
 BEGIN
-  f.psName := "";
-  n := U16(f, t + 2); so := t + U16(f, t + 4);
-  best := -1;
-  FOR i := 0 TO n - 1 DO
-    r := t + 6 + 12 * i;
-    IF U16(f, r + 6) = 6 THEN
-      plat := U16(f, r);
-      IF (plat = 3) & ((best < 0) OR (U16(f, best) # 3)) THEN best := r
-      ELSIF (plat = 1) & (best < 0) THEN best := r
-      END
-    END
-  END;
-  IF best < 0 THEN RETURN END;
-  plat := U16(f, best); ln := U16(f, best + 8); o := so + U16(f, best + 10);
-  k := 0; j := 0;
-  IF plat = 3 THEN
-    WHILE (j + 1 < ln) & (k < LEN(f.psName) - 1) DO
-      IF (U8(f, o + j) = 0) & (U8(f, o + j + 1) > 32) & (U8(f, o + j + 1) < 127) THEN
-        f.psName[k] := CHR(U8(f, o + j + 1)); INC(k)
-      END;
-      INC(j, 2)
-    END
-  ELSE
-    WHILE (j < ln) & (k < LEN(f.psName) - 1) DO
-      IF (U8(f, o + j) > 32) & (U8(f, o + j) < 127) THEN
-        f.psName[k] := CHR(U8(f, o + j)); INC(k)
-      END;
-      INC(j)
-    END
-  END;
-  f.psName[k] := 0X
-END ReadName;
+  v := U16(f, ls + 2);
+  IF v = 0FFFFH THEN RETURN -1 ELSE RETURN v END
+END RequiredFeature;
 
-(* cmap's Unicode subtables: format 12 (Windows UCS-4, or Unicode),
-   format 4 (Windows BMP, or Unicode) *)
-PROCEDURE ReadCmap(f: Font; t: LONGINT);
-  VAR n, i, r, plat, enc, s, fmt: LONGINT;
+PROCEDURE LangSysFeatureCount*(f: Font; ls: LONGINT): LONGINT;
+BEGIN RETURN U16(f, ls + 4)
+END LangSysFeatureCount;
+
+PROCEDURE LangSysFeature*(f: Font; ls, i: LONGINT): LONGINT;
+BEGIN RETURN U16(f, ls + 6 + 2 * i)
+END LangSysFeature;
+
+(* The feature list at fl: its features, and feature i's tag and where
+   its table is *)
+PROCEDURE FeatureCount*(f: Font; fl: LONGINT): LONGINT;
 BEGIN
-  f.cmap4 := -1; f.cmap12 := -1;
-  n := U16(f, t + 2);
-  FOR i := 0 TO n - 1 DO
-    r := t + 4 + 8 * i;
-    plat := U16(f, r); enc := U16(f, r + 2); s := t + U32(f, r + 4);
-    IF (plat = 0) OR (plat = 3) & ((enc = 1) OR (enc = 10)) THEN
-      fmt := U16(f, s);
-      IF (fmt = 12) & (f.cmap12 < 0) THEN f.cmap12 := s
-      ELSIF (fmt = 4) & (f.cmap4 < 0) THEN f.cmap4 := s
-      END
-    END
-  END
-END ReadCmap;
+  IF fl < 0 THEN RETURN 0 ELSE RETURN U16(f, fl) END
+END FeatureCount;
 
-(* Opens the font in d[0 .. len-1]: FALSE, with why, if it is not one
-   that can be read *)
-PROCEDURE Open*(d: Bytes; len: LONGINT; VAR f: Font;
-                VAR why: ARRAY OF CHAR): BOOLEAN;
-  VAR i, r, o, n, t, tn, gsub, gpos: LONGINT;
+PROCEDURE Feature*(f: Font; fl, i: LONGINT; VAR tag: ARRAY OF CHAR; VAR ft: LONGINT);
 BEGIN
-  NEW(f); f.data := d; f.len := len; f.bad := FALSE;
-  f.names := NIL; f.order := NIL; f.nTables := 0;
-  f.nKern := 0; f.nLiga := 0; f.kernTab := -1;
-  f.cmap4 := -1; f.cmap12 := -1; f.cffOff := -1; f.cffLen := 0;
-  f.cffFont := NIL;
-  IF len < 12 THEN COPY("not an OpenType or TrueType font", why); RETURN FALSE END;
-  IF IsTag(f, 0, "ttcf") THEN
-    COPY("a font collection, which cannot be read", why); RETURN FALSE
-  ELSIF IsTag(f, 0, "OTTO") THEN f.outlines := cff
-  ELSIF (U32(f, 0) = 10000H) OR IsTag(f, 0, "true") THEN f.outlines := trueType
-  ELSE COPY("not an OpenType or TrueType font", why); RETURN FALSE
-  END;
-  n := U16(f, 4);
-  IF n > maxTables THEN COPY("too many tables in font", why); RETURN FALSE END;
-  FOR i := 0 TO n - 1 DO
-    r := 12 + 16 * i;
-    FOR t := 0 TO 3 DO f.tag[i][t] := CHR(U8(f, r + t)) END;
-    f.tag[i][4] := 0X;
-    o := U32(f, r + 8); tn := U32(f, r + 12);
-    IF (o < 0) OR (tn < 0) OR (o + tn > len) THEN
-      COPY("a table outside the font file", why); RETURN FALSE
-    END;
-    f.off[i] := o; f.size[i] := tn
-  END;
-  f.nTables := n;
-  IF f.bad THEN COPY("font file ends early", why); RETURN FALSE END;
+  GetTag(f, fl + 2 + 6 * i, tag); ft := fl + U16(f, fl + 6 + 6 * i)
+END Feature;
 
-  IF ~Table(f, "head", t, tn) OR (tn < 54) THEN
-    COPY("no head table in font", why); RETURN FALSE
-  END;
-  f.unitsPerEm := U16(f, t + 18);
-  f.xMin := S16(f, t + 36); f.yMin := S16(f, t + 38);
-  f.xMax := S16(f, t + 40); f.yMax := S16(f, t + 42);
-  f.longLoca := S16(f, t + 50) = 1;
-  IF (f.unitsPerEm < 16) OR (f.unitsPerEm > 16384) THEN
-    COPY("bad unitsPerEm in font", why); RETURN FALSE
-  END;
+(* The feature at ft: its lookups' indexes *)
+PROCEDURE FeatureLookupCount*(f: Font; ft: LONGINT): LONGINT;
+BEGIN RETURN U16(f, ft + 2)
+END FeatureLookupCount;
 
-  IF ~Table(f, "maxp", t, tn) OR (tn < 6) THEN
-    COPY("no maxp table in font", why); RETURN FALSE
-  END;
-  f.numGlyphs := U16(f, t + 4);
-  IF f.numGlyphs = 0 THEN COPY("no glyphs in font", why); RETURN FALSE END;
+PROCEDURE FeatureLookup*(f: Font; ft, i: LONGINT): LONGINT;
+BEGIN RETURN U16(f, ft + 4 + 2 * i)
+END FeatureLookup;
 
-  IF ~Table(f, "hhea", t, tn) OR (tn < 36) THEN
-    COPY("no hhea table in font", why); RETURN FALSE
-  END;
-  f.ascender := S16(f, t + 4); f.descender := S16(f, t + 6);
-  f.lineGap := S16(f, t + 8); f.numHMetrics := U16(f, t + 34);
-  IF (f.numHMetrics = 0) OR (f.numHMetrics > f.numGlyphs) THEN
-    COPY("bad numberOfHMetrics in font", why); RETURN FALSE
-  END;
-  IF ~Table(f, "hmtx", f.hmtx, tn)
-      OR (tn < 4 * f.numHMetrics + 2 * (f.numGlyphs - f.numHMetrics)) THEN
-    COPY("no hmtx table in font, or a short one", why); RETURN FALSE
-  END;
+(* The lookup list at ll: its lookups, and where lookup i is *)
+PROCEDURE LookupCount*(f: Font; ll: LONGINT): LONGINT;
+BEGIN
+  IF ll < 0 THEN RETURN 0 ELSE RETURN U16(f, ll) END
+END LookupCount;
 
-  f.hasOS2 := Table(f, "OS/2", t, tn) & (tn >= 78);
-  f.xHeight := 0; f.capHeight := 0;
-  IF f.hasOS2 THEN
-    f.os2Version := U16(f, t); f.weightClass := U16(f, t + 4);
-    f.fsType := U16(f, t + 8);
-    f.typoAscender := S16(f, t + 68); f.typoDescender := S16(f, t + 70);
-    IF (f.os2Version >= 2) & (tn >= 90) THEN
-      f.xHeight := S16(f, t + 86); f.capHeight := S16(f, t + 88)
-    END
-  END;
+PROCEDURE Lookup*(f: Font; ll, i: LONGINT): LONGINT;
+BEGIN RETURN ll + U16(f, ll + 2 + 2 * i)
+END Lookup;
 
-  f.italicAngle := 0; f.underlinePosition := 0;
-  f.underlineThickness := 0; f.isFixedPitch := FALSE; f.postFormat := 0;
-  IF Table(f, "post", t, tn) & (tn >= 32) THEN
-    f.postFormat := U32(f, t);
-    f.italicAngle := S32(f, t + 4) / 65536.0;
-    f.underlinePosition := S16(f, t + 8);
-    f.underlineThickness := S16(f, t + 10);
-    f.isFixedPitch := U32(f, t + 12) # 0;
-    IF (f.postFormat = 10000H) OR (f.postFormat = 20000H) & (tn >= 34) THEN
-      ReadPostNames(f, t, tn)
-    END
-  END;
+(* The lookup at l: its type, its flag, its subtables, and where
+   subtable i is *)
+PROCEDURE LookupType*(f: Font; l: LONGINT): LONGINT;
+BEGIN RETURN U16(f, l)
+END LookupType;
 
-  IF Table(f, "name", t, tn) THEN ReadName(f, t) ELSE f.psName := "" END;
-  IF Table(f, "cmap", t, tn) THEN ReadCmap(f, t) END;
+PROCEDURE LookupFlag*(f: Font; l: LONGINT): LONGINT;
+BEGIN RETURN U16(f, l + 2)
+END LookupFlag;
 
-  IF f.outlines = trueType THEN
-    IF ~Table(f, "loca", f.loca, tn) OR ~Table(f, "glyf", f.glyf, f.glyfLen) THEN
-      COPY("no glyf or loca table in font", why); RETURN FALSE
-    END;
-    IF f.longLoca & (tn < 4 * (f.numGlyphs + 1))
-        OR ~f.longLoca & (tn < 2 * (f.numGlyphs + 1)) THEN
-      COPY("a short loca table in font", why); RETURN FALSE
-    END
-  ELSIF ~Table(f, "CFF ", f.cffOff, f.cffLen) THEN
-    COPY("no CFF table in font", why); RETURN FALSE
-  ELSIF ~Cff.Open(d, f.cffOff, f.cffLen, f.cffFont, why) THEN RETURN FALSE
-  ELSIF f.cffFont.numGlyphs # f.numGlyphs THEN
-    COPY("CFF and maxp disagree on the number of glyphs", why); RETURN FALSE
-  ELSIF ~f.cffFont.cid THEN ReadCffNames(f)
-  END;
+PROCEDURE SubtableCount*(f: Font; l: LONGINT): LONGINT;
+BEGIN RETURN U16(f, l + 4)
+END SubtableCount;
 
-  IF ~Table(f, "GSUB", gsub, tn) THEN gsub := -1 END;
-  IF ~Table(f, "GPOS", gpos, tn) THEN gpos := -1 END;
-  Lookups(f, gpos, "kern", 2, 9, f.kernLookups, f.nKern);
-  Lookups(f, gsub, "liga", 4, 7, f.ligaLookups, f.nLiga);
-  IF (f.nKern = 0) & Table(f, "kern", t, tn) & (U16(f, t) = 0) THEN
-    f.kernTab := t
-  END;
+PROCEDURE Subtable*(f: Font; l, i: LONGINT): LONGINT;
+BEGIN RETURN l + U16(f, l + 6 + 2 * i)
+END Subtable;
 
-  IF f.bad THEN COPY("font file damaged", why); RETURN FALSE END;
+(* An extension subtable (GSUB's type 7, GPOS's 9) at s: the type of
+   the lookup it holds, and where its subtable is; FALSE if its format
+   is not 1 *)
+PROCEDURE Extension*(f: Font; s: LONGINT; VAR type, o: LONGINT): BOOLEAN;
+BEGIN
+  type := 0; o := -1;
+  IF U16(f, s) # 1 THEN RETURN FALSE END;
+  type := U16(f, s + 2); o := s + U32(f, s + 4);
   RETURN TRUE
-END Open;
+END Extension;
+
+(* Coverage tables *)
+
+(* The coverage index of glyph g in the coverage table at c, -1 if it
+   is not covered; by binary search, which the format's order allows *)
+PROCEDURE CoverageIndex*(f: Font; c, g: LONGINT): LONGINT;
+  VAR fmt, n, lo, hi, m, v, r: LONGINT;
+BEGIN
+  fmt := U16(f, c); n := U16(f, c + 2);
+  lo := 0; hi := n;
+  IF fmt = 1 THEN
+    WHILE (lo < hi) & ~f.bad DO
+      m := (lo + hi) DIV 2; v := U16(f, c + 4 + 2 * m);
+      IF v = g THEN RETURN m
+      ELSIF v < g THEN lo := m + 1
+      ELSE hi := m
+      END
+    END
+  ELSIF fmt = 2 THEN
+    WHILE (lo < hi) & ~f.bad DO
+      m := (lo + hi) DIV 2; r := c + 4 + 6 * m;
+      IF g < U16(f, r) THEN hi := m
+      ELSIF g > U16(f, r + 2) THEN lo := m + 1
+      ELSE RETURN U16(f, r + 4) + g - U16(f, r)
+      END
+    END
+  END;
+  RETURN -1
+END CoverageIndex;
+
+(* The glyphs of the coverage table at c by coverage index: gs[i] is
+   index i's glyph, -1 if no range gives it, for i below n *)
+PROCEDURE Covered*(f: Font; c: LONGINT; VAR gs: Ints; VAR n: LONGINT);
+  VAR fmt, k, i, r, s, e, x: LONGINT;
+BEGIN
+  fmt := U16(f, c); k := U16(f, c + 2); n := 0;
+  IF fmt = 1 THEN
+    NEW(gs, k + 1);
+    FOR i := 0 TO k - 1 DO gs[i] := U16(f, c + 4 + 2 * i) END;
+    n := k
+  ELSIF fmt = 2 THEN
+    FOR i := 0 TO k - 1 DO
+      r := c + 4 + 6 * i; s := U16(f, r); e := U16(f, r + 2); x := U16(f, r + 4);
+      IF x + e - s + 1 > n THEN n := x + e - s + 1 END
+    END;
+    NEW(gs, n + 1);
+    FOR i := 0 TO n - 1 DO gs[i] := -1 END;
+    FOR i := 0 TO k - 1 DO
+      r := c + 4 + 6 * i; s := U16(f, r); e := U16(f, r + 2); x := U16(f, r + 4);
+      WHILE s <= e DO gs[x] := s; INC(s); INC(x) END
+    END
+  ELSE NEW(gs, 1)
+  END
+END Covered;
+
+(* The glyphs of the coverage table at c in the table's order, its
+   ranges' one after another (for a table in the format's order, the
+   order of Covered); FALSE if its format is neither 1 nor 2 *)
+PROCEDURE CoverageList*(f: Font; c: LONGINT; VAR gs: Ints; VAR n: LONGINT): BOOLEAN;
+  VAR fmt, k, i, r, s, e: LONGINT;
+BEGIN
+  fmt := U16(f, c); k := U16(f, c + 2); n := 0; NEW(gs, 16);
+  IF fmt = 1 THEN
+    NEW(gs, k + 1);
+    FOR i := 0 TO k - 1 DO gs[i] := U16(f, c + 4 + 2 * i) END;
+    n := k
+  ELSIF fmt = 2 THEN
+    FOR i := 0 TO k - 1 DO
+      r := c + 4 + 6 * i; s := U16(f, r); e := U16(f, r + 2);
+      WHILE s <= e DO
+        IF n = LEN(gs^) THEN gs := Grow(gs) END;
+        gs[n] := s; INC(n); INC(s)
+      END
+    END
+  ELSE RETURN FALSE
+  END;
+  RETURN TRUE
+END CoverageList;
+
+(* Class definitions *)
+
+(* The class of glyph g in the class definition at c, 0 if none; by
+   binary search of format 2's ranges, which the format sorts *)
+PROCEDURE ClassOf*(f: Font; c, g: LONGINT): LONGINT;
+  VAR fmt, n, lo, hi, m, r: LONGINT;
+BEGIN
+  fmt := U16(f, c);
+  IF fmt = 1 THEN
+    lo := U16(f, c + 2); n := U16(f, c + 4);
+    IF (g >= lo) & (g < lo + n) THEN RETURN U16(f, c + 6 + 2 * (g - lo)) END
+  ELSIF fmt = 2 THEN
+    n := U16(f, c + 2); lo := 0; hi := n;
+    WHILE (lo < hi) & ~f.bad DO
+      m := (lo + hi) DIV 2; r := c + 4 + 6 * m;
+      IF g < U16(f, r) THEN hi := m
+      ELSIF g > U16(f, r + 2) THEN lo := m + 1
+      ELSE RETURN U16(f, r + 4)
+      END
+    END
+  END;
+  RETURN 0
+END ClassOf;
+
+(* Format 2's ranges, in the class definition at c, and range i's
+   glyphs start to end and their class *)
+PROCEDURE ClassRanges*(f: Font; c: LONGINT): LONGINT;
+BEGIN RETURN U16(f, c + 2)
+END ClassRanges;
+
+PROCEDURE ClassRange*(f: Font; c, i: LONGINT; VAR start, end, class: LONGINT);
+  VAR r: LONGINT;
+BEGIN
+  r := c + 4 + 6 * i;
+  start := U16(f, r); end := U16(f, r + 2); class := U16(f, r + 4)
+END ClassRange;
+
+(* The glyphs that the class definition at c gives a class, gs[i] in
+   class cs[i], for i below n, in the table's order: format 1's array,
+   class 0 included, or format 2's ranges, one after another; FALSE if
+   its format is neither 1 nor 2 *)
+PROCEDURE ClassList*(f: Font; c: LONGINT; VAR gs, cs: Ints; VAR n: LONGINT): BOOLEAN;
+  VAR fmt, k, i, s, e, v: LONGINT;
+BEGIN
+  fmt := U16(f, c); n := 0; NEW(gs, 16); NEW(cs, 16);
+  IF fmt = 1 THEN
+    s := U16(f, c + 2); k := U16(f, c + 4);
+    NEW(gs, k + 1); NEW(cs, k + 1);
+    FOR i := 0 TO k - 1 DO gs[i] := s + i; cs[i] := U16(f, c + 6 + 2 * i) END;
+    n := k
+  ELSIF fmt = 2 THEN
+    k := ClassRanges(f, c);
+    FOR i := 0 TO k - 1 DO
+      ClassRange(f, c, i, s, e, v);
+      WHILE s <= e DO
+        IF n = LEN(gs^) THEN gs := Grow(gs); cs := Grow(cs) END;
+        gs[n] := s; cs[n] := v; INC(n); INC(s)
+      END
+    END
+  ELSE RETURN FALSE
+  END;
+  RETURN TRUE
+END ClassList;
+
+(* Value records *)
+
+(* The number of bytes of a value record of format v *)
+PROCEDURE ValueSize*(v: LONGINT): LONGINT;
+  VAR n: LONGINT;
+BEGIN
+  n := 0;
+  WHILE v # 0 DO
+    IF ODD(v) THEN INC(n, 2) END;
+    v := v DIV 2
+  END;
+  RETURN n
+END ValueSize;
+
+(* The field bit (xPlacement, yPlacement, xAdvance or yAdvance) of the
+   value record of format v at r, 0 if it has none *)
+PROCEDURE ValueField*(f: Font; v, r, bit: LONGINT): LONGINT;
+BEGIN
+  IF ODD(v DIV bit) THEN RETURN S16(f, r + ValueSize(v MOD bit))
+  ELSE RETURN 0
+  END
+END ValueField;
+
+(* Pair adjustment (GPOS lookup type 2) *)
+
+(* The pair adjustment subtable at s: its format, its value records'
+   formats, and its coverage table *)
+PROCEDURE PairFormats*(f: Font; s: LONGINT; VAR format, v1, v2, cov: LONGINT);
+BEGIN
+  format := U16(f, s); cov := s + U16(f, s + 2);
+  v1 := U16(f, s + 4); v2 := U16(f, s + 6)
+END PairFormats;
+
+(* Format 1's pair sets, in coverage index order, and where set i is *)
+PROCEDURE PairSetCount*(f: Font; s: LONGINT): LONGINT;
+BEGIN RETURN U16(f, s + 8)
+END PairSetCount;
+
+PROCEDURE PairSet*(f: Font; s, i: LONGINT): LONGINT;
+BEGIN RETURN s + U16(f, s + 10 + 2 * i)
+END PairSet;
+
+(* The pair set at ps, of the subtable at s: its records, and record
+   i's second glyph and where its two value records are *)
+PROCEDURE PairCount*(f: Font; ps: LONGINT): LONGINT;
+BEGIN RETURN U16(f, ps)
+END PairCount;
+
+PROCEDURE PairRecord*(f: Font; s, ps, i: LONGINT; VAR second, r1, r2: LONGINT);
+  VAR fmt, v1, v2, cov, r: LONGINT;
+BEGIN
+  PairFormats(f, s, fmt, v1, v2, cov);
+  r := ps + 2 + (2 + ValueSize(v1) + ValueSize(v2)) * i;
+  second := U16(f, r); r1 := r + 2; r2 := r1 + ValueSize(v1)
+END PairRecord;
+
+(* Format 2's class definitions, and their numbers of classes *)
+PROCEDURE PairClasses*(f: Font; s: LONGINT; VAR cd1, cd2, n1, n2: LONGINT);
+BEGIN
+  cd1 := s + U16(f, s + 8); cd2 := s + U16(f, s + 10);
+  n1 := U16(f, s + 12); n2 := U16(f, s + 14)
+END PairClasses;
+
+(* Format 2's value records for classes c1 and c2 *)
+PROCEDURE ClassPairValue*(f: Font; s, c1, c2: LONGINT; VAR r1, r2: LONGINT);
+  VAR fmt, v1, v2, cov, cd1, cd2, n1, n2: LONGINT;
+BEGIN
+  PairFormats(f, s, fmt, v1, v2, cov);
+  PairClasses(f, s, cd1, cd2, n1, n2);
+  r1 := s + 16 + (c1 * n2 + c2) * (ValueSize(v1) + ValueSize(v2));
+  r2 := r1 + ValueSize(v1)
+END ClassPairValue;
+
+(* The value records, of formats v1 and v2, at r1 and r2, that the
+   pair adjustment subtable at s, of format 1 or 2, gives glyphs a and
+   b, and whether it gives them any: format 1's by binary search of the
+   pair set, which the format sorts *)
+PROCEDURE PairPos*(f: Font; s, a, b: LONGINT; VAR v1, r1, v2, r2: LONGINT): BOOLEAN;
+  VAR fmt, cov, ci, ps, lo, hi, m, g, cd1, cd2, n1, n2, c1, c2: LONGINT;
+BEGIN
+  PairFormats(f, s, fmt, v1, v2, cov);
+  r1 := -1; r2 := -1;
+  IF (fmt # 1) & (fmt # 2) THEN RETURN FALSE END;
+  ci := CoverageIndex(f, cov, a);
+  IF ci < 0 THEN RETURN FALSE END;
+  IF fmt = 1 THEN
+    IF ci >= PairSetCount(f, s) THEN RETURN FALSE END;
+    ps := PairSet(f, s, ci);
+    lo := 0; hi := PairCount(f, ps);
+    WHILE (lo < hi) & ~f.bad DO
+      m := (lo + hi) DIV 2; PairRecord(f, s, ps, m, g, r1, r2);
+      IF g = b THEN RETURN TRUE
+      ELSIF g < b THEN lo := m + 1
+      ELSE hi := m
+      END
+    END;
+    r1 := -1; r2 := -1;
+    RETURN FALSE
+  ELSE
+    PairClasses(f, s, cd1, cd2, n1, n2);
+    c1 := ClassOf(f, cd1, a); c2 := ClassOf(f, cd2, b);
+    IF (c1 >= n1) OR (c2 >= n2) THEN RETURN FALSE END;
+    ClassPairValue(f, s, c1, c2, r1, r2);
+    RETURN TRUE
+  END
+END PairPos;
+
+(* Single substitution (GSUB lookup type 1) *)
+
+(* The subtable at s: its format, its coverage table, and format 1's
+   delta (as it is stored, 0 to 65535) or format 2's number of glyphs *)
+PROCEDURE SingleFormat*(f: Font; s: LONGINT; VAR format, cov, n: LONGINT);
+BEGIN
+  format := U16(f, s); cov := s + U16(f, s + 2); n := U16(f, s + 4)
+END SingleFormat;
+
+(* Format 2's substitute i *)
+PROCEDURE SingleSubstAt*(f: Font; s, i: LONGINT): LONGINT;
+BEGIN RETURN U16(f, s + 6 + 2 * i)
+END SingleSubstAt;
+
+(* The glyph that the subtable at s, of format 1 or 2, gives glyph g,
+   -1 if it gives none: format 1's g plus its delta, modulo 65536, as
+   the specification has it *)
+PROCEDURE SingleSubst*(f: Font; s, g: LONGINT): LONGINT;
+  VAR fmt, cov, n, ci: LONGINT;
+BEGIN
+  SingleFormat(f, s, fmt, cov, n);
+  IF (fmt # 1) & (fmt # 2) THEN RETURN -1 END;
+  ci := CoverageIndex(f, cov, g);
+  IF ci < 0 THEN RETURN -1
+  ELSIF fmt = 1 THEN RETURN (g + n) MOD 65536
+  ELSIF ci < n THEN RETURN SingleSubstAt(f, s, ci)
+  ELSE RETURN -1
+  END
+END SingleSubst;
+
+(* Ligature substitution (GSUB lookup type 4) *)
+
+(* The subtable at s: its format and coverage table, its ligature
+   sets, in coverage index order, and where set i is *)
+PROCEDURE LigatureFormat*(f: Font; s: LONGINT; VAR format, cov: LONGINT);
+BEGIN
+  format := U16(f, s); cov := s + U16(f, s + 2)
+END LigatureFormat;
+
+PROCEDURE LigatureSetCount*(f: Font; s: LONGINT): LONGINT;
+BEGIN RETURN U16(f, s + 4)
+END LigatureSetCount;
+
+PROCEDURE LigatureSet*(f: Font; s, i: LONGINT): LONGINT;
+BEGIN RETURN s + U16(f, s + 6 + 2 * i)
+END LigatureSet;
+
+(* The ligature set at set: its ligatures, and where ligature j is *)
+PROCEDURE LigatureCount*(f: Font; set: LONGINT): LONGINT;
+BEGIN RETURN U16(f, set)
+END LigatureCount;
+
+PROCEDURE Ligature*(f: Font; set, j: LONGINT): LONGINT;
+BEGIN RETURN set + U16(f, set + 2 + 2 * j)
+END Ligature;
+
+(* The ligature at l: its glyph, its number of components, the first
+   (the set's covered glyph) included, and component i, from 1 *)
+PROCEDURE LigatureGlyph*(f: Font; l: LONGINT): LONGINT;
+BEGIN RETURN U16(f, l)
+END LigatureGlyph;
+
+PROCEDURE LigatureComponents*(f: Font; l: LONGINT): LONGINT;
+BEGIN RETURN U16(f, l + 2)
+END LigatureComponents;
+
+PROCEDURE LigatureComponent*(f: Font; l, i: LONGINT): LONGINT;
+BEGIN RETURN U16(f, l + 2 + 2 * i)
+END LigatureComponent;
 
 PROCEDURE M(s: ARRAY OF CHAR);
   VAR i, j: LONGINT;

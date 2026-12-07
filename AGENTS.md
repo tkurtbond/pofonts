@@ -40,6 +40,11 @@ A test is `test/<Name>Test.Mod`, run in `build/test` (it reads
 `../../test/fonts`), its standard output compared with
 `test/<Name>Test.expected`. It fails on a nonzero exit status, on
 anything written to standard error, or on a line beginning `FAIL`.
+`OpenTypeTest` dumps the test fonts (its expected output was checked
+against a reader written independently in Python, PLAN.md 1.3) and
+builds small fonts of its own, byte by byte, for what they lack;
+a new reader gets a built case whose values are known by
+construction, not taken from the code's output.
 
 The test fonts are polout's (`test/fonts/README`), and the tools that
 made them are still polout's (`tools/mktestfonts`, `tools/mkcfftest`,

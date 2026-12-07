@@ -44,6 +44,70 @@ BEGIN
   Out.String(what); Out.Ln
 END Check;
 
+(* Font file d opened, with every table that a subset needs read *)
+PROCEDURE Open(d: OT.Bytes; len: LONGINT; VAR f: OT.Font): BOOLEAN;
+  VAR e: OT.Error; n: LONGINT;
+BEGIN
+  NEW(f);
+  IF ~OT.Open(f, d, len, e) OR ~OT.ReadHead(f, e) OR ~OT.ReadMaxp(f, e)
+      OR ~OT.ReadHhea(f, e) OR ~OT.ReadHmtx(f, n, e) THEN RETURN FALSE
+  END;
+  IF OT.ReadPost(f, e) & OT.ReadName(f, e) & OT.ReadCmap(f, e) THEN END;
+  IF f.outlines = OT.trueType THEN RETURN OT.ReadGlyf(f, n, e)
+  ELSE RETURN OT.ReadCff(f, e)
+  END
+END Open;
+
+(* The font's PostScript name, nameID 6, Windows's else Macintosh's,
+   in ASCII *)
+PROCEDURE PSName(f: OT.Font; VAR s: ARRAY OF CHAR);
+  VAR i, p, e, l, id, o, n, k, j, step, best: LONGINT;
+BEGIN
+  best := -1; s[0] := 0X;
+  FOR i := 0 TO f.nameCount - 1 DO
+    OT.NameRecord(f, i, p, e, l, id, o, n);
+    IF (id = 6) & ((p = 3) OR (p = 1) & (best < 0)) & (best # 3) THEN
+      best := p;
+      IF p = 3 THEN step := 2 ELSE step := 1 END;
+      k := 0; j := step - 1;
+      WHILE (j < n) & (k < LEN(s) - 1) DO
+        s[k] := CHR(OT.U8(f, o + j)); INC(k); INC(j, step)
+      END;
+      s[k] := 0X
+    END
+  END
+END PSName;
+
+(* The glyph named s: by the CFF table's names, else post's, else
+   through cmap *)
+PROCEDURE GlyphByName(f: OT.Font; s: ARRAY OF CHAR): LONGINT;
+  VAR g, i, p, e, o: LONGINT; n: ARRAY 64 OF CHAR;
+BEGIN
+  FOR g := 0 TO f.numGlyphs - 1 DO
+    IF f.outlines = OT.cff THEN Cff.GlyphName(f.cffFont, g, n)
+    ELSE OT.PostName(f, g, n)
+    END;
+    IF n = s THEN RETURN g END
+  END;
+  FOR i := 0 TO f.cmapCount - 1 DO
+    OT.CmapRecord(f, i, p, e, o);
+    IF (p = 3) & (e = 1) & (OT.CmapFormat(f, o) = 4) THEN
+      RETURN OT.CmapGlyph(f, o, OT.NameUnicode(s))
+    END
+  END;
+  RETURN -1
+END GlyphByName;
+
+(* Glyph g's box: its glyf header's, or its CFF charstring's *)
+PROCEDURE Box(f: OT.Font; g: LONGINT; VAR x0, y0, x1, y1: LONGREAL): BOOLEAN;
+  VAR a, b, c, d: LONGINT;
+BEGIN
+  IF f.outlines = OT.cff THEN RETURN Cff.Box(f.cffFont, g, x0, y0, x1, y1) END;
+  IF OT.GlyfBox(f, g, a, b, c, d) THEN END;
+  x0 := a; y0 := b; x1 := c; y1 := d;
+  RETURN TRUE
+END Box;
+
 PROCEDURE Kept(keep: Cff.Used; n: LONGINT);
   VAR g: LONGINT;
 BEGIN
@@ -59,13 +123,13 @@ END Kept;
 PROCEDURE Font(name, glyphs, out: ARRAY OF CHAR);
   VAR d, s: OT.Bytes; len, slen, g, i, j, o1, n1, o2, n2: LONGINT;
     f, t: OT.Font; c: Cff.Cff; keep: Cff.Used; why: ARRAY 128 OF CHAR;
-    w, tag: ARRAY 64 OF CHAR; full: ARRAY 200 OF CHAR;
+    w, tag, ps: ARRAY 64 OF CHAR; full: ARRAY 200 OF CHAR;
     a0, b0, a1, b1, x0, y0, x1, y1: LONGREAL; same, empty, names: BOOLEAN;
     n1s, n2s: ARRAY 64 OF CHAR;
 BEGIN
   Out.String("# "); Out.String(name); Out.Ln;
   ReadFile(name, d, len);
-  ASSERT(OT.Open(d, len, f, why));
+  ASSERT(Open(d, len, f)); PSName(f, ps);
   NEW(keep, f.numGlyphs);
   FOR g := 0 TO f.numGlyphs - 1 DO keep[g] := FALSE END;
   i := 0;
@@ -74,26 +138,26 @@ BEGIN
     WHILE (glyphs[i] # 0X) & (glyphs[i] # " ") DO w[j] := glyphs[i]; INC(i); INC(j) END;
     w[j] := 0X;
     IF glyphs[i] = " " THEN INC(i) END;
-    g := OT.GlyphByName(f, w);
+    g := GlyphByName(f, w);
     ASSERT(g >= 0);
     keep[g] := TRUE
   END;
-  Sub.Tag(f, keep, tag);
+  Sub.Tag(f, ps, keep, tag);
   Out.String("tag: "); Out.String(tag); Out.Ln;
-  COPY(tag, full); Strings.Append("+", full); Strings.Append(f.psName, full);
+  COPY(tag, full); Strings.Append("+", full); Strings.Append(ps, full);
   Check(Sub.Subset(f, keep, full, NIL, s, slen, why), "subset written");
   Kept(keep, f.numGlyphs);
   WriteFile(out, s, slen);
 
   same := TRUE; empty := TRUE; names := TRUE;
   IF f.outlines = OT.trueType THEN
-    Check(OT.Open(s, slen, t, why), "subset opens");
+    Check(Open(s, slen, t), "subset opens");
     Check(t.numGlyphs = f.numGlyphs, "glyph count kept");
     FOR g := 0 TO f.numGlyphs - 1 DO
       IF OT.Advance(t, g) # OT.Advance(f, g) THEN same := FALSE END;
       OT.GlyfData(f, g, o1, n1); OT.GlyfData(t, g, o2, n2);
       IF keep[g] THEN
-        ASSERT(OT.Box(f, g, a0, b0, a1, b1)); ASSERT(OT.Box(t, g, x0, y0, x1, y1));
+        ASSERT(Box(f, g, a0, b0, a1, b1)); ASSERT(Box(t, g, x0, y0, x1, y1));
         IF (n1 # n2) OR (a0 # x0) OR (b0 # y0) OR (a1 # x1) OR (b1 # y1) THEN same := FALSE END
       ELSIF n2 # 0 THEN empty := FALSE
       END
@@ -105,7 +169,7 @@ BEGIN
     FOR g := 0 TO f.numGlyphs - 1 DO
       ASSERT(Cff.Box(c, g, x0, y0, x1, y1));
       IF keep[g] THEN
-        ASSERT(OT.Box(f, g, a0, b0, a1, b1));
+        ASSERT(Box(f, g, a0, b0, a1, b1));
         IF (a0 # x0) OR (b0 # y0) OR (a1 # x1) OR (b1 # y1) THEN same := FALSE END;
         Cff.GlyphName(f.cffFont, g, n1s); Cff.GlyphName(c, g, n2s);
         IF n1s # n2s THEN names := FALSE END

@@ -98,11 +98,12 @@ END CheckSum;
 
 (* The tag *)
 
-(* A subset's tag, six capitals, from the font's name and the glyphs
-   kept, so that two subsets of a font that keep other glyphs (as two
+(* A subset's tag, six capitals, from the font's name (its PostScript
+   name, as the caller chooses it) and the glyphs kept, so that two subsets of a font that keep other glyphs (as two
    documents may) are named apart, while a document's runs, which keep
    the same glyphs, name it alike *)
-PROCEDURE Tag*(f: OT.Font; keep: Cff.Used; VAR tag: ARRAY OF CHAR);
+PROCEDURE Tag*(f: OT.Font; name: ARRAY OF CHAR; keep: Cff.Used;
+               VAR tag: ARRAY OF CHAR);
   VAR h, g, i: LONGINT;
 
   PROCEDURE Mix(v: LONGINT);
@@ -111,7 +112,7 @@ PROCEDURE Tag*(f: OT.Font; keep: Cff.Used; VAR tag: ARRAY OF CHAR);
 
 BEGIN
   h := 811C9DC5H; i := 0;
-  WHILE (i < LEN(f.psName)) & (f.psName[i] # 0X) DO Mix(ORD(f.psName[i])); INC(i) END;
+  WHILE (i < LEN(name)) & (name[i] # 0X) DO Mix(ORD(name[i])); INC(i) END;
   Mix(f.numGlyphs);
   FOR g := 0 TO f.numGlyphs - 1 DO
     IF (g < LEN(keep^)) & keep[g] THEN Mix(g MOD 256); Mix(g DIV 256) END

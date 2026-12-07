@@ -38,5 +38,26 @@
    `name` strings, `OS/2`, `head`, `maxp`, the `kern` table's
    subtables, GSUB single substitutions). The library's own tests
    for each.
+   State (2026-12-07, poc 0.17.0): polout's rules are its
+   `LoutOpenType` (GPL 3), whose font record extends `OpenType.Font`,
+   and polout passes `make test` with it (247 cases and every unit
+   test, `OpenTypeTest`'s expected output unchanged). `OpenType` is
+   now the reading layer alone: failure kinds (`Error`: kind, tag,
+   index, offset, text), checked reads that keep the first bad
+   offset, the directory, `head`, `maxp`, `hhea`, `hmtx`, `OS/2`,
+   `post` (formats 1, 2, 2.5, 3), `name`, `cmap` (formats 4 and 12,
+   every subtable), `glyf`, `CFF`, `kern` (format 0), and GSUB and
+   GPOS walked (scripts, language systems, features, lookups,
+   extensions, coverage, class definitions, value records, pair
+   adjustment, single substitution, ligatures). `OpenTypeSubset.Tag`
+   takes the font's name. `test/OpenTypeTest.Mod` tests it in two
+   parts: a dump of the four test fonts, matched line for line by an
+   independent reader written in Python (struct, with fontforge's
+   glyph names) and spot-checked with HarfBuzz's `hb-shape`; and
+   fonts built in the test, whose values are known by construction,
+   for what the test fonts lack (`post` 2.5 and a cut format 2,
+   `cmap` 12, `OS/2` 2, a required feature, extension lookups, single
+   substitution, pair adjustment format 1, every failure kind), 231
+   checks. `make test` passes on atla, poc 0.17.0, 2026-12-07. [done]
 4. Installed and tested on the six BSD hosts, with polout's tests
    there.
