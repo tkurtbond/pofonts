@@ -100,7 +100,7 @@ PROCEDURE Tables(f: OT.Font);
   VAR e: OT.Error; n: LONGINT;
 BEGIN
   ASSERT(OT.ReadHead(f, e) & OT.ReadMaxp(f, e) & OT.ReadHhea(f, e) & OT.ReadHmtx(f, n, e));
-  Out.String("head "); Out.Hex(f.headVersion, 0); SInt(f.unitsPerEm);
+  Out.String("head "); Out.HexDigits(f.headVersion, 1); SInt(f.unitsPerEm);
   SInt(f.xMin); SInt(f.yMin); SInt(f.xMax); SInt(f.yMax); SInt(f.indexToLocFormat); Out.Ln;
   Out.String("maxp "); Int(f.numGlyphs); Out.Ln;
   Out.String("hhea "); Int(f.ascender); SInt(f.descender); SInt(f.lineGap);
@@ -110,7 +110,7 @@ BEGIN
   SInt(f.fsType); SInt(f.typoAscender); SInt(f.typoDescender);
   SInt(f.xHeight); SInt(f.capHeight); Out.Ln;
   ASSERT(OT.ReadPost(f, e));
-  Out.String("post "); Out.Hex(f.postFormat, 0); SInt(ENTIER(f.italicAngle * 65536.0 + 0.5));
+  Out.String("post "); Out.HexDigits(f.postFormat, 1); SInt(ENTIER(f.italicAngle * 65536.0 + 0.5));
   SInt(f.underlinePosition); SInt(f.underlineThickness); SInt(f.isFixedPitch);
   SInt(f.minMemType42); SInt(f.maxMemType42); SInt(f.postGlyphs); SInt(f.nPostStrs);
   IF f.postCut THEN Out.String(" cut") END;
@@ -295,7 +295,7 @@ BEGIN
     Out.String(tag); Out.String(" none "); Int(e.kind); Out.Char(" "); Out.String(e.tag); Out.Ln;
     RETURN
   END;
-  Out.String(tag); Out.Char(" "); Out.Hex(v, 0);
+  Out.String(tag); Out.Char(" "); Out.HexDigits(v, 1);
   Out.String(" scripts"); SInt(OT.ScriptCount(f, sl));
   Out.String(" features"); SInt(OT.FeatureCount(f, fl));
   Out.String(" lookups"); SInt(OT.LookupCount(f, ll)); Out.Char(":");
