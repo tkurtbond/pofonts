@@ -2,7 +2,8 @@ MODULE OpenTypePS;
 (* OpenTypePS: a subset of an OpenType or TrueType font (OpenTypeSubset)
    as a PostScript font resource, for the PostScript back end to embed
    (PLAN.md, Phase 14.3.7, decision 25): a TrueType font as a Type 42
-   font, a CFF one as a FontType 2 font, of LanguageLevel 3.
+   font, a CFF one as a FontType 2 font, of LanguageLevel 3, and a
+   CID-keyed CFF one as a FontType 3 font over the CIDFont it is.
 
    Each is defined under the name it is given, with a base encoding
    and each glyph under each name it is shown by, so that a program
@@ -25,16 +26,17 @@ MODULE OpenTypePS;
    component keeps its standard name or two names show one glyph: the
    font is then copied with each other name added to its
    CharStrings, and defined again, with its base encoding. A
-   CID-keyed font is not taken: a name-keyed font's names are what
-   PostScript shows by.
+   CID-keyed font's glyphs have no names, and PostScript shows by
+   names, so CidType3 defines it as a CIDFont, and a FontType 3 font
+   over it whose BuildGlyph shows each name's CID.
 
    Like OpenType, it is given the font's bytes, does no input or
    output and imports nothing of Lout's (decision 27).
 
    Sources: Adobe's "The Type 42 Font Format Specification" (Technical
    Note 5012, 1998); the PostScript Language Reference, third edition,
-   sections 5.8.1 (FontSet resources, StartData) and 3.13.3
-   (ASCII85); Adobe's "Document Structuring Conventions Specification",
+   sections 5.8.1 (FontSet resources, StartData), 5.7 (FontType 3),
+   5.11 (CIDFonts, and glyphshow of a CID) and 3.13.3 (ASCII85); Adobe's "Document Structuring Conventions Specification",
    version 3.0.
 
    Written for polout (its PLAN.md, Phase 14.3), and moved here, to be
@@ -319,5 +321,82 @@ BEGIN
   out := w.b; outLen := w.n;
   RETURN TRUE
 END Type2;
+
+(* A CID-keyed font *)
+
+(* The subset d[0 .. len-1] of the CID-keyed CFF font f, as a FontType 3
+   font named name over the CIDFont the subset defines, in
+   out[0 .. outLen-1]; glyphs[0 .. n-1] are the names it is shown by.
+   FALSE, with why, if the subset is damaged or not CID-keyed.
+
+   A CIDFont is shown by CID, and a program shows by names, through an
+   encoding it may change. So the CIDFont, given to StartData as Type2
+   gives a font, is defined under the subset's own name (FontName), and
+   a FontType 3 font under name maps each name to its glyph's CID and
+   width: its BuildGlyph sets the width, from hmtx, as Type 42's and
+   FontType 2's fonts are set by, and shows the CID by glyphshow. Its
+   glyph space is the font's units; the CIDFont is scaled to them. *)
+PROCEDURE CidType3*(f: OT.Font; d: OT.Bytes; len: LONGINT;
+                    name: ARRAY OF CHAR; VAR enc: Encoding; glyphs: Glyphs;
+                    n: LONGINT; VAR out: OT.Bytes; VAR outLen: LONGINT;
+                    VAR why: ARRAY OF CHAR): BOOLEAN;
+  VAR w, h: Buf; c: Cff.Cff; i, g: LONGINT; cidName: ARRAY 256 OF CHAR;
+
+  PROCEDURE Glyph(nm: ARRAY OF CHAR; g: LONGINT);
+  BEGIN
+    Put(w, "/"); S(w, nm); S(w, " ["); Int(w, Cff.Cid(c, g)); Put(w, " ");
+    Int(w, OT.Advance(f, g)); L(w, "] def")
+  END Glyph;
+
+BEGIN
+  IF ~Cff.Open(d, 0, len, c, why) THEN RETURN FALSE END;
+  IF ~c.cid THEN COPY("a CFF font not CID-keyed", why); RETURN FALSE END;
+  IF f.unitsPerEm <= 0 THEN COPY("a font of no units to the em", why); RETURN FALSE END;
+  Cff.FontName(c, cidName);
+  IF cidName = "" THEN COPY("a CFF font with no name", why); RETURN FALSE END;
+  FOR i := 0 TO n - 1 DO
+    g := glyphs[i].gid;
+    IF (g < 0) OR (g >= c.numGlyphs) OR (Cff.Cid(c, g) < 0) THEN
+      COPY("a glyph not in the subset", why); RETURN FALSE
+    END
+  END;
+
+  NEW(h.b, len + 256); h.n := 0;
+  Put(h, "/"); S(h, cidName); Put(h, " "); Int(h, len); S(h, " StartData ");
+  FOR i := 0 TO len - 1 DO Put(h, d[i]) END;
+
+  NEW(w.b, len * 5 DIV 4 + len DIV 50 + 4096 + 60 * n); w.n := 0;
+  S(w, "%%BeginResource: font "); L(w, name);
+  L(w, "/FontSetInit /ProcSet findresource begin");
+  L(w, "currentfile /ASCII85Decode filter cvx exec");
+  A85(w, h.b, 0, h.n);
+  L(w, "12 dict begin");
+  S(w, "/FontName /"); S(w, name); L(w, " def");
+  L(w, "/FontType 3 def");
+  S(w, "/FontMatrix ["); Ratio(w, 1, f.unitsPerEm); S(w, " 0 0 ");
+  Ratio(w, 1, f.unitsPerEm); L(w, " 0 0] def");
+  S(w, "/FontBBox ["); Int(w, f.xMin); Put(w, " "); Int(w, f.yMin); Put(w, " ");
+  Int(w, f.xMax); Put(w, " "); Int(w, f.yMax); L(w, "] readonly def");
+  L(w, "/PaintType 0 def");
+  WriteEncoding(w, enc);
+  S(w, "/CIDFont /"); S(w, cidName); S(w, " /CIDFont findresource ");
+  Int(w, f.unitsPerEm); L(w, " scalefont def");
+  (* each name's CID and width *)
+  S(w, "/Glyphs "); Int(w, n + 1); L(w, " dict dup begin");
+  Glyph(".notdef", 0);
+  FOR i := 0 TO n - 1 DO
+    IF glyphs[i].name^ # ".notdef" THEN Glyph(glyphs[i].name^, glyphs[i].gid) END
+  END;
+  L(w, "end readonly def");
+  L(w, "/BuildGlyph { exch begin Glyphs exch 2 copy known not { pop /.notdef } if");
+  L(w, "  get aload pop 0 FontBBox aload pop setcachedevice");
+  L(w, "  CIDFont setfont 0 0 moveto glyphshow end } bind def");
+  L(w, "/BuildChar { 1 index /Encoding get exch get");
+  L(w, "  1 index /BuildGlyph get exec } bind def");
+  L(w, "FontName currentdict end definefont pop");
+  L(w, "%%EndResource");
+  out := w.b; outLen := w.n;
+  RETURN TRUE
+END CidType3;
 
 END OpenTypePS.

@@ -108,3 +108,32 @@ skipped, as counted on the FreeBSD and NetBSD hosts). On sadric
 polibz (41f9ec9, its tests passing) was installed there for polout:
 249 of 249 cases, 3 skipped. On rackhir (FreeBSD 15.1 arm64, with the
 user's leave), the same: 246 of 246 cases, 6 skipped. [done]
+
+## Phase 3: CID-keyed fonts in PostScript, for polout [done 2026-12-17]
+
+polout gave its warning 49.24 for a CID-keyed CFF font in PostScript,
+since `OpenTypePS` made only Type 42 and FontType 2 fonts, keyed by
+name. The user chose to embed them (polout's decision 51, 2026-12-17).
+
+1. `OpenTypePS.CidType3`: the subset, which `OpenTypeCff.Subset` gives
+   an identity charset, is defined as a CIDFont by `FontSetInit`'s
+   `StartData` (under the name in its Name INDEX, which `StartData`
+   uses, not the one it is given). Over it is a FontType 3 font, under
+   the name the program asks for, with the program's encoding and a
+   `Glyphs` dictionary that maps each glyph's name to its CID and its
+   width from `hmtx`. Its `BuildGlyph` sets the CIDFont, scaled to
+   the font's units, and shows the CID with `glyphshow`. Since the
+   font is keyed by name, a program's re-encoding, `glyphshow` by name
+   and `charpath` work on it as they do on a Type 42 or FontType 2
+   font. It needs LanguageLevel 3.
+
+Like `Type42` and `Type2`, it is tested by polout's cases (`otf-cid`,
+with a CID-keyed font that polout's `tools/mkcidfont` makes from
+PoloutTestSerif.otf, whose glyphs are in two FDs), not by a test here.
+
+State (2026-12-17, poc 0.21.0): written; `make test` passes here, and,
+installed, polout's `make test` and `make valgrind` (255 cases) on
+atla. On alerik, artos, yishana, jherek and cymoril, from tarballs of
+the working trees, this library's `gmake test` passes, `gmake
+install` puts it in `~/.local/lib/poc`, and polout's `gmake test`
+then passes (249 cases, 6 skipped). rackhir not run. [done]
