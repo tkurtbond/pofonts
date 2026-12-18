@@ -127,9 +127,23 @@ name. The user chose to embed them (polout's decision 51, 2026-12-17).
    and `charpath` work on it as they do on a Type 42 or FontType 2
    font. It needs LanguageLevel 3.
 
-Like `Type42` and `Type2`, it is tested by polout's cases (`otf-cid`,
-with a CID-keyed font that polout's `tools/mkcidfont` makes from
-PoloutTestSerif.otf, whose glyphs are in two FDs), not by a test here.
+It is tested by polout's cases (`otf-cid`, with a CID-keyed font that
+polout's `tools/mkcidfont` makes from PoloutTestSerif.otf, whose
+glyphs are in two FDs), and since 2026-12-17 by a test here.
+
+2. `test/OpenTypePSTest.Mod` tests `Type42`, `Type2` and `CidType3`,
+   none of which had a test here: a subset of PoloutTestSans.ttf,
+   PoloutTestSerif.otf and PoloutTestSerifCid.otf (copied from
+   polout) is written as each, its glyphs shown by their own names
+   and one by a second name. The resource's text is printed, its data
+   lines counted, and its data decoded: Type 42's strings must be the
+   subset, each no longer than the specification allows, and the
+   ASCII85 must be `/name length StartData ` and the subset. Then the
+   failures: each CFF writer given the other kind of CFF font, a glyph
+   not in the subset, a TrueType subset cut short. Each resource is
+   written with a page that shows its glyphs by code and by
+   `glyphshow` (`build/test/ps-sans.ps`, `ps-serif.ps`, `ps-cid.ps`),
+   which ghostscript 10.06.0 drew as expected on atla (2026-12-17).
 
 State (2026-12-17, poc 0.21.0): written; `make test` passes here, and,
 installed, polout's `make test` and `make valgrind` (255 cases) on

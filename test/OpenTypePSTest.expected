@@ -1,0 +1,105 @@
+# ../../test/fonts/PoloutTestSans.ttf
+ok   - subset written
+ok   - Type42
+  %%BeginResource: font PoloutTestSans
+  11 dict begin
+  /FontName /PoloutTestSans def
+  /FontType 42 def
+  /FontMatrix [1 0 0 1 0 0] def
+  /FontBBox [-0.411133 -0.23584 1.005859 0.928223] readonly def
+  /PaintType 0 def
+  /Encoding 256 array
+  0 1 255 { 1 index exch /.notdef put } for
+  dup 72 /H put
+  dup 101 /e put
+  dup 108 /l put
+  dup 111 /o put
+  dup 174 /fi put
+  dup 193 /Aacute put
+  readonly def
+  /CharStrings 8 dict dup begin
+  /.notdef 0 def
+  /H 42 def
+  /e 71 def
+  /l 78 def
+  /o 81 def
+  /Aacute 128 def
+  /fi 218 def
+  /ell 78 def
+  end readonly def
+  /sfnts [
+  (149 lines of hex in 1 strings)
+  ] def
+  FontName currentdict end definefont pop
+  %%EndResource
+ok   - the strings are the subset
+ok   - no string is too long
+# ../../test/fonts/PoloutTestSerif.otf
+ok   - subset written
+ok   - Type2
+  %%BeginResource: font PoloutTestSerif
+  /FontSetInit /ProcSet findresource begin
+  currentfile /ASCII85Decode filter cvx exec
+  (59 lines of ASCII85)
+  /PoloutTestSerif findfont dup length dict begin
+  { 1 index /FID ne { def } { pop pop } ifelse } forall
+  /Encoding 256 array
+  0 1 255 { 1 index exch /.notdef put } for
+  dup 72 /H put
+  dup 101 /e put
+  dup 108 /l put
+  dup 111 /o put
+  dup 174 /fi put
+  dup 193 /Aacute put
+  readonly def
+  /CharStrings CharStrings dup length 1 add dict copy def
+  CharStrings /ell CharStrings /l get put
+  /PoloutTestSerif currentdict end definefont pop
+  %%EndResource
+ok   - the ASCII85 is StartData's and the subset
+# ../../test/fonts/PoloutTestSerifCid.otf
+ok   - subset written
+ok   - CidType3
+  %%BeginResource: font PoloutTestSerifCid
+  /FontSetInit /ProcSet findresource begin
+  currentfile /ASCII85Decode filter cvx exec
+  (69 lines of ASCII85)
+  12 dict begin
+  /FontName /PoloutTestSerifCid def
+  /FontType 3 def
+  /FontMatrix [0.001 0 0 0.001 0 0] def
+  /FontBBox [-234 -238 1240 820] readonly def
+  /PaintType 0 def
+  /Encoding 256 array
+  0 1 255 { 1 index exch /.notdef put } for
+  dup 72 /H put
+  dup 101 /e put
+  dup 108 /l put
+  dup 111 /o put
+  dup 174 /fi put
+  dup 193 /Aacute put
+  readonly def
+  /CIDFont /PoloutTestSerifCid /CIDFont findresource 1000 scalefont def
+  /Glyphs 8 dict dup begin
+  /.notdef [0 500] def
+  /H [40 730] def
+  /e [69 447] def
+  /l [76 264] def
+  /o [79 504] def
+  /Aacute [125 695] def
+  /fi [233 560] def
+  /ell [76 264] def
+  end readonly def
+  /BuildGlyph { exch begin Glyphs exch 2 copy known not { pop /.notdef } if
+    get aload pop 0 FontBBox aload pop setcachedevice
+    CIDFont setfont 0 0 moveto glyphshow end } bind def
+  /BuildChar { 1 index /Encoding get exch get
+    1 index /BuildGlyph get exec } bind def
+  FontName currentdict end definefont pop
+  %%EndResource
+ok   - the ASCII85 is StartData's and the subset
+# failures
+ok   - CidType3 of a CFF font not CID-keyed
+ok   - Type2 of a CID-keyed CFF font
+ok   - CidType3 of a glyph not in the subset
+ok   - Type42 of a subset cut short

@@ -31,3 +31,9 @@ PoloutTestSerifX.afm is the AFM file that polout's tools/mkafm writes for
 PoloutTestSerifX.otf with fontforge 20251009, its characters beyond
 LtLatin1.LCM's being C -1 (polout's PLAN.md, 14.5), for polout's pages of an
 AFM font; it is under PoloutTestSerifX.otf's licences.
+
+PoloutTestSerifCid.otf is PoloutTestSerif.otf made CID-keyed by
+polout's tools/mkcidfont (its PLAN.md, decision 51): ROS
+Adobe-Identity-0, glyph g CID 2g+3, the even glyphs in one FD and the
+odd in another, renamed Polout Test Serif Cid, for OpenTypePS.CidType3
+(PLAN.md, Phase 3); it is under PoloutTestSerif.otf's licences.
