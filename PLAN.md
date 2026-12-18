@@ -68,7 +68,7 @@
    unit test; 241 of 241 cases, 6 skipped because the hosts'
    `en_US.UTF-8` doesn't collate as glibc's does). [done]
 
-## Phase 2: what poroff's dpdf asked for [open]
+## Phase 2: what poroff's dpdf asked for [done 2026-12-17]
 
 poroff's Phase 16.4 (dpdf, ditroff to PDF, which embeds OpenType and
 TrueType fonts) works around three things the library lacked
@@ -98,4 +98,13 @@ against an independent Python read of the files. `make test` passes
 on atla. Installed on atla (2026-12-17): polout's `make test` passes
 (252 of 252 cases, every unit test), and poroff's, rebuilt from clean,
 passes, with valgrind clean on dpdf's 73 cases and dpost's 183.
-To do: the six BSD hosts.
+On the BSD hosts (2026-12-17, poc 0.21.0), from `git archive`s of
+pofonts 931ee94 and polout 01fad3c, on alerik, artos, yishana, jherek
+and cymoril: pofonts' `gmake test` passes, `gmake install` puts it in
+`~/.local/lib/poc`, and polout's `gmake test` then passes (make's exit
+status 0, no `FAIL` and no `assertion failed`; 246 of 246 cases, 6
+skipped, as counted on the FreeBSD and NetBSD hosts). On sadric
+(Raspberry Pi OS, aarch64, the same day and commits), the same, once
+polibz (41f9ec9, its tests passing) was installed there for polout:
+249 of 249 cases, 3 skipped. On rackhir (FreeBSD 15.1 arm64, with the
+user's leave), the same: 246 of 246 cases, 6 skipped. [done]
