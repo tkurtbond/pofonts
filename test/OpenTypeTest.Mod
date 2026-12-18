@@ -1,20 +1,22 @@
 MODULE OpenTypeTest;
-(* Tests of OpenType's reading layer (PLAN.md, Phase 1.3).
+(* Tests of OpenType's reading layer (PLAN.md, Phases 1.3 and 2).
 
    Part 1 walks the test fonts (test/fonts) through the API: the table
-   directory, head, maxp, hhea, OS/2, post, name, cmap, glyphs, the
-   kern table, and GSUB and GPOS, script by script, feature, lookup
-   and subtable, printed for OpenTypeTest.expected, which was checked
-   against a reader written apart from this one (from the
-   specification, in Python) and by hand against fontforge and
-   HarfBuzz.
+   directory, head, maxp, hhea, OS/2, post, name and the PostScript
+   name, cmap, glyphs, CFF's font name, the kern table, and GSUB and
+   GPOS, script by script, feature, lookup and subtable, printed for
+   OpenTypeTest.expected, which was checked against a reader written
+   apart from this one (from the specification, in Python) and by
+   hand against fontforge and HarfBuzz.
 
    Part 2 builds small fonts here, byte by byte, with what the test
    fonts do not have (cmap format 12, post formats 1, 2.5 and a cut
    format 2, short OS/2 tables, an Apple kern table, single
    substitutions, extension lookups, coverage and class definitions of
-   both formats, pair adjustments of both formats), and every failure
-   kind, and checks each value against what was built. *)
+   both formats, pair adjustments of both formats; Phase 2's name
+   tables of good and bad PostScript names, and bare CFF tables, one
+   CID-keyed, for their names and CIDs), and every failure kind, and
+   checks each value against what was built. *)
 
 IMPORT Out, Files, OT := OpenType, Cff := OpenTypeCff;
 
@@ -27,6 +29,10 @@ VAR
   (* the tables built *)
   tags: ARRAY 16 OF ARRAY 5 OF CHAR;
   bodies: ARRAY 16 OF OT.Bytes; lens: ARRAY 16 OF LONGINT; nt: LONGINT;
+  (* the name records to build, by NR *)
+  np: LONGINT;
+  nPlat, nEnc, nId, nHi, nLen: ARRAY 8 OF LONGINT;
+  nStr: ARRAY 8 OF ARRAY 80 OF CHAR;
 
 PROCEDURE ReadFile(name: ARRAY OF CHAR; VAR d: OT.Bytes; VAR len: LONGINT);
   VAR f: Files.File; r: Files.Rider;
@@ -143,7 +149,9 @@ BEGIN
     NameString(f, p, o, n, s);
     Out.String(" "); Int(p); SInt(en); SInt(l); SInt(id); SInt(n);
     Out.Char(" "); Out.String(s); Out.Ln
-  END
+  END;
+  IF ~OT.PostScriptName(f, s) THEN s := "-" END;
+  Out.String("psname "); Out.String(s); Out.Ln
 END Names;
 
 PROCEDURE Cmaps(f: OT.Font);
@@ -186,10 +194,13 @@ BEGIN
 END Glyph;
 
 PROCEDURE Glyphs(f: OT.Font);
-  VAR e: OT.Error; n, g, o: LONGINT;
+  VAR e: OT.Error; n, g, o: LONGINT; s: ARRAY 64 OF CHAR;
 BEGIN
   IF f.outlines = OT.trueType THEN ASSERT(OT.ReadGlyf(f, n, e))
-  ELSE ASSERT(OT.ReadCff(f, e) & (OT.CffOf(f) # NIL))
+  ELSE
+    ASSERT(OT.ReadCff(f, e) & (OT.CffOf(f) # NIL));
+    Cff.FontName(OT.CffOf(f), s);
+    Out.String("CFF name "); Out.String(s); Out.Ln
   END;
   FOR g := 0 TO 5 DO Glyph(f, g) END;
   Glyph(f, CmapFor(f, 3, 1, 41H));
@@ -934,6 +945,164 @@ BEGIN
   Check(~f.bad, "not bad")
 END TestGpos;
 
+PROCEDURE NameBegin;
+BEGIN np := 0
+END NameBegin;
+
+(* A record of platform p, encoding e, name ID id and string s: in
+   bytes on platform 1, else in UTF-16BE with hi the high byte of its
+   first character; of length n, if n >= 0, not its string's *)
+PROCEDURE NR(p, e, id, hi, n: LONGINT; s: ARRAY OF CHAR);
+BEGIN
+  nPlat[np] := p; nEnc[np] := e; nId[np] := id; nHi[np] := hi; nLen[np] := n;
+  COPY(s, nStr[np]); INC(np)
+END NR;
+
+(* A name table of the records added by NR since NameBegin *)
+PROCEDURE NameTable;
+  VAR i, k, o, n: LONGINT;
+BEGIN
+  Begin;
+  W(0); W(np); W(6 + 12 * np);
+  o := 0;
+  FOR i := 0 TO np - 1 DO
+    n := 0; WHILE nStr[i][n] # 0X DO INC(n) END;
+    IF nPlat[i] # 1 THEN n := 2 * n END;
+    W(nPlat[i]); W(nEnc[i]); W(0); W(nId[i]);
+    IF nLen[i] >= 0 THEN W(nLen[i]) ELSE W(n) END;
+    W(o); INC(o, n)
+  END;
+  FOR i := 0 TO np - 1 DO
+    k := 0;
+    WHILE nStr[i][k] # 0X DO
+      IF nPlat[i] # 1 THEN
+        IF k = 0 THEN B(nHi[i]) ELSE B(0) END
+      END;
+      B(ORD(nStr[i][k])); INC(k)
+    END
+  END;
+  End("name")
+END NameTable;
+
+(* The PostScript name of a font of head and the name table of the
+   records added since NameBegin, into s; what PostScriptName says *)
+PROCEDURE PsName(VAR s: ARRAY OF CHAR): BOOLEAN;
+  VAR f: OT.Font; d: OT.Bytes; len: LONGINT; e: OT.Error; ok: BOOLEAN;
+BEGIN
+  Reset; Head(54); NameTable; Make(10000H, d, len);
+  NEW(f); ASSERT(OT.Open(f, d, len, e)); ASSERT(OT.ReadName(f, e));
+  ok := OT.PostScriptName(f, s);
+  IF f.bad THEN Out.String("FAIL - a read outside the file"); Out.Ln; failed := TRUE END;
+  RETURN ok
+END PsName;
+
+PROCEDURE TestPostScriptName;
+  VAR f: OT.Font; e: OT.Error; s: ARRAY 80 OF CHAR; short: ARRAY 4 OF CHAR;
+    long: ARRAY 65 OF CHAR; i: LONGINT;
+BEGIN
+  Out.String("# PostScript names"); Out.Ln;
+  Built(30000H, 2, 96, 0, f);
+  Check(~OT.PostScriptName(f, s) & (s = ""), "none before ReadName");
+  ASSERT(OT.ReadName(f, e));
+  Check(OT.PostScriptName(f, s), "the built font's"); StrEq(s, "Test", "its name");
+  NameBegin; NR(1, 0, 6, 0, -1, "Bad Name"); NR(3, 1, 6, 0, -1, "Good-Name");
+  Check(PsName(s), "a blank, then a good one"); StrEq(s, "Good-Name", "the good one");
+  NameBegin; NR(1, 1, 6, 0, -1, "Japanese"); NR(3, 1, 4, 0, -1, "Full"); NR(0, 3, 6, 0, -1, "Uni");
+  Check(PsName(s), "Mac encoding 1 and name ID 4 passed over"); StrEq(s, "Uni", "platform 0's");
+  NameBegin; NR(3, 1, 6, 1, -1, "Wide"); NR(1, 0, 6, 0, -1, "Narrow");
+  Check(PsName(s), "a character past 255, then a good one"); StrEq(s, "Narrow", "the good one");
+  NameBegin; NR(3, 1, 6, 0, 7, "Odd");
+  Check(~PsName(s) & (s = ""), "UTF-16 of an odd length: none");
+  NameBegin; NR(1, 0, 6, 0, -1, "");
+  Check(~PsName(s) & (s = ""), "empty: none");
+  NameBegin; NR(1, 0, 6, 0, 2000, "Far");
+  Check(~PsName(s) & (s = ""), "a string past the file: none, unread");
+  NameBegin;
+  NR(1, 0, 6, 0, -1, "a[b"); NR(1, 0, 6, 0, -1, "a]b"); NR(1, 0, 6, 0, -1, "a(b");
+  NR(1, 0, 6, 0, -1, "a)b"); NR(1, 0, 6, 0, -1, "a{b"); NR(1, 0, 6, 0, -1, "a}b");
+  NR(1, 0, 6, 0, -1, "a<b"); NR(1, 0, 6, 0, -1, "a>b");
+  Check(~PsName(s) & (s = ""), "[ ] ( ) { } < >: none");
+  NameBegin; NR(1, 0, 6, 0, -1, "a/b"); NR(1, 0, 6, 0, -1, "a%b"); NR(1, 0, 6, 0, -1, "~!");
+  Check(PsName(s), "/ and %, then ~!"); StrEq(s, "~!", "~!");
+  FOR i := 0 TO 63 DO long[i] := CHR(ORD("a") + i MOD 26) END; long[64] := 0X;
+  NameBegin; NR(1, 0, 6, 0, -1, long);
+  Check(~PsName(s) & (s = ""), "64 characters: none");
+  long[63] := 0X;
+  NameBegin; NR(1, 0, 6, 0, -1, long);
+  Check(PsName(s) & (s = long), "63 characters");
+  Built(30000H, 2, 96, 0, f); ASSERT(OT.ReadName(f, e));
+  Check(~OT.PostScriptName(f, short) & (short = ""), "Test, in 4: none");
+  Check(~f.bad, "not bad")
+END TestPostScriptName;
+
+(* A bare CFF table of three glyphs, named name (its first byte 0 if
+   deleted), in d[0 .. len-1]. If cid, it is CID-keyed, and charset
+   format 0 gives glyphs 1 and 2 the CIDs 300 and 1234; if not, the
+   SIDs 34 and 66, "A" and "a" (5176, Appendix A). *)
+PROCEDURE BuildCff(cid, deleted: BOOLEAN; name: ARRAY OF CHAR; VAR d: OT.Bytes; VAR len: LONGINT);
+  VAR n, i, dl, top, cs, cset, fdSel, fdArr, k: LONGINT;
+BEGIN
+  n := 0; WHILE name[n] # 0X DO INC(n) END;
+  IF cid THEN dl := 5 + 6 + 6 + 7 + 7 ELSE dl := 6 + 6 END;
+  Begin;
+  B(1); B(0); B(4); B(1);                       (* header *)
+  W(1); B(1); B(1); B(1 + n);                   (* Name INDEX *)
+  FOR i := 0 TO n - 1 DO
+    IF (i = 0) & deleted THEN B(0) ELSE B(ORD(name[i])) END
+  END;
+  W(1); B(1); B(1); B(1 + dl);                  (* Top DICT INDEX *)
+  top := tn;
+  IF cid THEN B(139); B(139); B(139); B(12); B(30) END;   (* ROS 0 0 0 *)
+  B(29); L(0); B(17);                           (* CharStrings *)
+  B(29); L(0); B(15);                           (* charset *)
+  IF cid THEN
+    B(29); L(0); B(12); B(36);                  (* FDArray *)
+    B(29); L(0); B(12); B(37)                   (* FDSelect *)
+  END;
+  ASSERT(tn - top = dl);
+  W(0); W(0);                                   (* String and Global Subr INDEXes *)
+  cs := tn; W(3); B(1); B(1); B(2); B(3); B(4); B(14); B(14); B(14);
+  cset := tn; B(0);
+  IF cid THEN W(300); W(1234) ELSE W(34); W(66) END;
+  IF cid THEN k := 5 ELSE k := 0 END;           (* past ROS *)
+  PL(top + k + 1, cs); PL(top + k + 7, cset);
+  IF cid THEN
+    fdArr := tn; W(1); B(1); B(1); B(1);        (* one empty font DICT *)
+    fdSel := tn; B(0); B(0); B(0); B(0);
+    PL(top + 18, fdArr); PL(top + 25, fdSel)
+  END;
+  len := tn; NEW(d, len + 1);
+  FOR i := 0 TO len - 1 DO d[i] := t[i] END
+END BuildCff;
+
+PROCEDURE TestCffNames;
+  VAR d: OT.Bytes; len: LONGINT; c: Cff.Cff; why: ARRAY 128 OF CHAR;
+    s: ARRAY 64 OF CHAR; short: ARRAY 5 OF CHAR;
+BEGIN
+  Out.String("# CFF names and CIDs"); Out.Ln;
+  BuildCff(TRUE, FALSE, "TestCID-Regular", d, len);
+  Check(Cff.Open(d, 0, len, c, why) & c.cid, "a CID-keyed CFF opened");
+  Eq(c.numGlyphs, 3, "its glyphs");
+  Cff.FontName(c, s); StrEq(s, "TestCID-Regular", "FontName");
+  Cff.FontName(c, short); StrEq(short, "Test", "FontName cut to fit");
+  Eq(Cff.Cid(c, 0), 0, "CID of glyph 0"); Eq(Cff.Cid(c, 1), 300, "CID of glyph 1");
+  Eq(Cff.Cid(c, 2), 1234, "CID of glyph 2");
+  Eq(Cff.Cid(c, 3), -1, "glyph 3, past the end"); Eq(Cff.Cid(c, -1), -1, "glyph -1");
+  Cff.GlyphName(c, 1, s); StrEq(s, "", "no glyph names");
+  Check(~c.bad, "not bad");
+  BuildCff(FALSE, FALSE, "TestName", d, len);
+  Check(Cff.Open(d, 0, len, c, why) & ~c.cid, "a CFF not CID-keyed opened");
+  Cff.FontName(c, s); StrEq(s, "TestName", "FontName");
+  Eq(Cff.Cid(c, 1), -1, "no CIDs");
+  Cff.GlyphName(c, 1, s); StrEq(s, "A", "glyph 1's name");
+  Cff.GlyphName(c, 2, s); StrEq(s, "a", "glyph 2's name");
+  Check(~c.bad, "not bad");
+  BuildCff(FALSE, TRUE, "XDeleted", d, len);
+  Check(Cff.Open(d, 0, len, c, why), "a deleted font opened");
+  Cff.FontName(c, s); StrEq(s, "", "its FontName, none");
+  Check(~c.bad, "not bad")
+END TestCffNames;
+
 BEGIN
   failed := FALSE;
   TestFont("../../test/fonts/PoloutTestSans.ttf");
@@ -945,5 +1114,7 @@ BEGIN
   TestTables;
   TestGsub;
   TestGpos;
+  TestPostScriptName;
+  TestCffNames;
   IF failed THEN Out.String("FAIL - OpenTypeTest"); Out.Ln END
 END OpenTypeTest.

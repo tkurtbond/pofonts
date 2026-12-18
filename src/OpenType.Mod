@@ -2,11 +2,11 @@ MODULE OpenType;
 (* OpenType: an OpenType or TrueType font file's table directory and
    its tables, read for a program that applies its own rules to them
    (decision 2): head, maxp, hhea, hmtx, OS/2, post (formats 1, 2, 2.5
-   and 3), name, cmap (formats 4 and 12), loca and glyf, CFF (through
-   OpenTypeCff), kern, and GSUB and GPOS, walked as scripts, language
-   systems, features, lookups and their subtables, with coverage and
-   class definitions, value records, single substitutions, ligatures
-   and pair adjustments.
+   and 3), name (and its PostScript name, checked), cmap (formats 4
+   and 12), loca and glyf, CFF (through OpenTypeCff), kern, and GSUB
+   and GPOS, walked as scripts, language systems, features, lookups
+   and their subtables, with coverage and class definitions, value
+   records, single substitutions, ligatures and pair adjustments.
 
    It is given the file's bytes and does no input or output. Open reads
    only the table directory, and each table is read when the caller
@@ -436,6 +436,42 @@ BEGIN
   nameID := U16(f, r + 6); n := U16(f, r + 8);
   o := f.nameOff + U16(f, f.nameOff + 4) + U16(f, r + 10)
 END NameRecord;
+
+(* The font's PostScript name, name ID 6, after ReadName: the first
+   record of it, in the table's order, that the specification's rules
+   allow ("name", name ID 6): Macintosh Roman (platform 1, encoding 0)
+   or UTF-16BE (platforms 0 and 3), of 1 to 63 characters, each
+   printable ASCII (33 to 126) and none of [ ] ( ) { } < > / %. FALSE,
+   with s "", if none is, or s is too short for it. A record whose
+   string lies outside the file is passed over, unread. *)
+PROCEDURE PostScriptName*(f: Font; VAR s: ARRAY OF CHAR): BOOLEAN;
+  VAR i, k, platform, encoding, language, id, o, n, step, c: LONGINT; ok: BOOLEAN;
+BEGIN
+  s[0] := 0X;
+  IF f.nameOff < 0 THEN RETURN FALSE END;
+  FOR i := 0 TO f.nameCount - 1 DO
+    NameRecord(f, i, platform, encoding, language, id, o, n);
+    IF (id = 6) & ((platform = 1) & (encoding = 0) OR (platform = 0) OR (platform = 3))
+        & (o >= 0) & (o + n <= f.len) THEN
+      IF platform = 1 THEN step := 1 ELSE step := 2 END;
+      ok := (n > 0) & (n MOD step = 0) & (n DIV step <= 63) & (n DIV step < LEN(s));
+      k := 0;
+      WHILE ok & (k < n DIV step) DO
+        c := ORD(f.data[o + k * step + step - 1]);
+        IF (step = 2) & (f.data[o + k * step] # 0X) OR (c < 33) OR (c > 126)
+            OR (c = ORD("[")) OR (c = ORD("]")) OR (c = ORD("(")) OR (c = ORD(")"))
+            OR (c = ORD("{")) OR (c = ORD("}")) OR (c = ORD("<")) OR (c = ORD(">"))
+            OR (c = ORD("/")) OR (c = ORD("%")) THEN
+          ok := FALSE
+        ELSE s[k] := CHR(c); INC(k)
+        END
+      END;
+      IF ok THEN s[k] := 0X; RETURN TRUE END;
+      s[0] := 0X
+    END
+  END;
+  RETURN FALSE
+END PostScriptName;
 
 (* cmap: its encoding records, by CmapRecord *)
 PROCEDURE ReadCmap*(f: Font; VAR e: Error): BOOLEAN;

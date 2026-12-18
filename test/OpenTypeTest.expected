@@ -44,6 +44,7 @@ name 0 18
  3 1 1033 6 28 PoloutTestSans
  3 1 1033 13 9530 Fonts are (c) Bitstream (see below). Dej
  3 1 1033 14 104 http://dejavu.sourceforge.net/wiki/index
+psname PoloutTestSans
 cmap 0 3
  0 3 4 14: 3 35 56 67 72 75 204 218 0
  1 0 0
@@ -130,6 +131,7 @@ name 0 18
  3 1 1033 6 30 PoloutTestSansK
  3 1 1033 13 9530 Fonts are (c) Bitstream (see below). Dej
  3 1 1033 14 104 http://dejavu.sourceforge.net/wiki/index
+psname PoloutTestSansK
 cmap 0 3
  0 3 4 14: 3 35 56 67 72 75 204 218 0
  1 0 0
@@ -197,10 +199,12 @@ name 0 18
  3 1 1033 6 30 PoloutTestSerif
  3 1 1033 13 106 GPL- General Public License AND OFL-Open
  3 1 1033 14 134 http://www.fsf.org/licenses/gpl.html AND
+psname PoloutTestSerif
 cmap 0 3
  0 3 4 20: 1 33 54 65 70 73 202 233 0
  1 0 0
  3 1 4 20: 1 33 54 65 70 73 202 233 0
+CFF name PoloutTestSerif
  glyph 0 - 500 0
  glyph 1 - 250 0
  glyph 2 - 288 91
@@ -281,10 +285,12 @@ name 0 18
  3 1 1033 6 32 PoloutTestSerifX
  3 1 1033 13 106 GPL- General Public License AND OFL-Open
  3 1 1033 14 134 http://www.fsf.org/licenses/gpl.html AND
+psname PoloutTestSerifX
 cmap 0 3
  0 3 4 21: 1 33 54 65 70 73 492 529 0
  1 0 6
  3 1 4 21: 1 33 54 65 70 73 492 529 0
+CFF name PoloutTestSerifX
  glyph 0 - 500 0
  glyph 1 - 250 0
  glyph 2 - 288 91
@@ -557,4 +563,45 @@ ok   - 42 45: not covered
 ok   - lookup 1, an extension
 ok   - of type 2
 ok   - 60 61: -100
+ok   - not bad
+# PostScript names
+ok   - none before ReadName
+ok   - the built font's
+ok   - its name
+ok   - a blank, then a good one
+ok   - the good one
+ok   - Mac encoding 1 and name ID 4 passed over
+ok   - platform 0's
+ok   - a character past 255, then a good one
+ok   - the good one
+ok   - UTF-16 of an odd length: none
+ok   - empty: none
+ok   - a string past the file: none, unread
+ok   - [ ] ( ) { } < >: none
+ok   - / and %, then ~!
+ok   - ~!
+ok   - 64 characters: none
+ok   - 63 characters
+ok   - Test, in 4: none
+ok   - not bad
+# CFF names and CIDs
+ok   - a CID-keyed CFF opened
+ok   - its glyphs
+ok   - FontName
+ok   - FontName cut to fit
+ok   - CID of glyph 0
+ok   - CID of glyph 1
+ok   - CID of glyph 2
+ok   - glyph 3, past the end
+ok   - glyph -1
+ok   - no glyph names
+ok   - not bad
+ok   - a CFF not CID-keyed opened
+ok   - FontName
+ok   - no CIDs
+ok   - glyph 1's name
+ok   - glyph 2's name
+ok   - not bad
+ok   - a deleted font opened
+ok   - its FontName, none
 ok   - not bad

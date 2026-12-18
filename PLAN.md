@@ -67,3 +67,35 @@
    `~/.local/lib/poc`, and polout's `gmake test` then passes (every
    unit test; 241 of 241 cases, 6 skipped because the hosts'
    `en_US.UTF-8` doesn't collate as glibc's does). [done]
+
+## Phase 2: what poroff's dpdf asked for [open]
+
+poroff's Phase 16.4 (dpdf, ditroff to PDF, which embeds OpenType and
+TrueType fonts) works around three things the library lacked
+(2026-12-17); the user chose to add all three. New procedures only:
+nothing poroff or polout uses changes.
+
+1. `OpenTypeCff.FontName`: the font's name, from the CFF's Name INDEX
+   ("" if it is empty or marked deleted, its first byte 0).
+2. `OpenTypeCff.Cid`: a glyph's CID, from the charset, in a CID-keyed
+   font (-1 otherwise). `GlyphName` still gives "" for a CID-keyed
+   font: a name such as poroff's `cid00123` is the program's choice
+   (decision 2).
+3. `OpenType.PostScriptName`: name ID 6, after `ReadName`, checked
+   against the specification's rules for it (the `name` chapter): the
+   first record, in the table's order, of Macintosh Roman (platform 1,
+   encoding 0) or UTF-16BE (platforms 0 and 3), of 1 to 63 printable
+   ASCII characters and none of `[](){}<>/%`. A record whose string
+   lies outside the file is passed over, unread. This is the format's
+   rule, not a program's, so it belongs here; poroff's own `PsName`
+   took platform 1 of any encoding and had no 63-character limit.
+
+State (2026-12-17, poc 0.21.0): the three are written; `OpenTypeTest`
+checks them on built cases (name tables of good and bad names; bare
+CFF tables, one CID-keyed, with known CIDs and names), and Part 1
+prints each test font's PostScript name and CFF font name, matched
+against an independent Python read of the files. `make test` passes
+on atla. Installed on atla (2026-12-17): polout's `make test` passes
+(252 of 252 cases, every unit test), and poroff's, rebuilt from clean,
+passes, with valgrind clean on dpdf's 73 cases and dpost's 183.
+To do: the six BSD hosts.

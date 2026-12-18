@@ -21,7 +21,7 @@ MODULE OpenTypeCff;
 
    Not read: CFF2, and a CFF of more than one font. A CID-keyed font
    (with ROS) is read, through FDSelect and FDArray for its local
-   subroutines, but its glyphs have no names.
+   subroutines, but its glyphs have no names: Cid gives their CIDs.
 
    Sources: Adobe Technical Note 5176, "The Compact Font Format
    Specification", version 1.0 (2003), whose Appendix A gives the
@@ -63,6 +63,7 @@ TYPE
     bad-: BOOLEAN;
     cid-: BOOLEAN;                 (* CID-keyed: no glyph names *)
     numGlyphs-: LONGINT;
+    names: Index;                  (* the Name INDEX, of one entry *)
     strings, gsubrs, charStrings: Index;
     gbias: LONGINT;
     ts, te: LONGINT;               (* the top DICT *)
@@ -247,8 +248,8 @@ BEGIN
   NEW(c); c.d := d; c.base := off; c.end := off + len; c.bad := FALSE;
   c.cid := FALSE; c.fdSelect := -1; c.charset := 0;
   IF U8(c, off) # 1 THEN COPY("a CFF table not of version 1", why); RETURN FALSE END;
-  i := ReadIndex(c, off + U8(c, off + 2), x);              (* Name *)
-  IF x.count # 1 THEN COPY("a CFF table not of one font", why); RETURN FALSE END;
+  i := ReadIndex(c, off + U8(c, off + 2), c.names);        (* Name *)
+  IF c.names.count # 1 THEN COPY("a CFF table not of one font", why); RETURN FALSE END;
   i := ReadIndex(c, i, x);                                 (* Top DICT *)
   Entry(c, x, 0, ts, te); c.ts := ts; c.te := te;
   i := ReadIndex(c, i, c.strings);
@@ -315,6 +316,19 @@ BEGIN
   END
 END String;
 
+(* The font's name, from the Name INDEX, cut to fit s; "" if it is
+   empty or begins with 0, which marks a deleted font (5176, 7) *)
+PROCEDURE FontName*(c: Cff; VAR s: ARRAY OF CHAR);
+  VAR a, b, k: LONGINT;
+BEGIN
+  Entry(c, c.names, 0, a, b);
+  k := 0;
+  IF (a < b) & (c.d[a] # 0X) THEN
+    WHILE (a < b) & (k < LEN(s) - 1) DO s[k] := c.d[a]; INC(a); INC(k) END
+  END;
+  s[k] := 0X
+END FontName;
+
 (* Glyph g's SID (its CID, if the font is CID-keyed), or -1 *)
 PROCEDURE Sid(c: Cff; g: LONGINT): LONGINT;
   VAR fmt, i, k, first, nLeft: LONGINT;
@@ -349,6 +363,14 @@ BEGIN
   sid := Sid(c, g);
   IF c.cid OR (sid < 0) THEN s[0] := 0X ELSE String(c, sid, s) END
 END GlyphName;
+
+(* Glyph g's CID, as the charset gives it, in a CID-keyed font; -1 if
+   the font is not CID-keyed or g is not one of its glyphs *)
+PROCEDURE Cid*(c: Cff; g: LONGINT): LONGINT;
+BEGIN
+  IF ~c.cid THEN RETURN -1 END;
+  RETURN Sid(c, g)
+END Cid;
 
 (* The glyph whose SID is sid, or -1 *)
 PROCEDURE GlyphBySid(c: Cff; sid: LONGINT): LONGINT;
