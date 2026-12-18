@@ -9,11 +9,14 @@ MODULE OpenTypeAgl;
    shared with poroff (polout's decision 45, poroff's decision 12):
    BSD 3-Clause (LICENSE). *)
 
-CONST n = 4281;
+CONST
+  Count* = 4281;  (* names in the list *)
+  n = Count;
 
 VAR
   name: ARRAY n OF ARRAY 40 OF CHAR;  (* in byte order *)
-  code: ARRAY n OF LONGINT;
+  code: ARRAY n OF LONGINT;  (* the first, for a sequence *)
+  sequence: ARRAY n OF BOOLEAN;  (* the name stands for several *)
   k: LONGINT;
 
 (* Whether a < b, as bytes *)
@@ -44,9 +47,23 @@ BEGIN
   END
 END Unicode;
 
+(* Entry i of the list, 0 <= i < Count, in byte order of the names:
+   its name in s and its Unicode in c; FALSE if the name stands for a
+   sequence of characters, c then the first of them *)
+PROCEDURE Entry*(i: LONGINT; VAR s: ARRAY OF CHAR; VAR c: LONGINT): BOOLEAN;
+BEGIN
+  COPY(name[i], s); c := code[i];
+  RETURN ~sequence[i]
+END Entry;
+
 PROCEDURE E(s: ARRAY OF CHAR; c: LONGINT);
-BEGIN COPY(s, name[k]); code[k] := c; INC(k)
+BEGIN COPY(s, name[k]); code[k] := c; sequence[k] := FALSE; INC(k)
 END E;
+
+(* a name for a sequence, of which c is the first *)
+PROCEDURE Q(s: ARRAY OF CHAR; c: LONGINT);
+BEGIN E(s, c); sequence[k - 1] := TRUE
+END Q;
 
 PROCEDURE P0;
 BEGIN
@@ -1579,27 +1596,27 @@ BEGIN
   E("dalet", 05D3H);
   E("daletdagesh", 0FB33H);
   E("daletdageshhebrew", 0FB33H);
-  E("dalethatafpatah", 05D3H);
-  E("dalethatafpatahhebrew", 05D3H);
-  E("dalethatafsegol", 05D3H);
-  E("dalethatafsegolhebrew", 05D3H);
+  Q("dalethatafpatah", 05D3H);
+  Q("dalethatafpatahhebrew", 05D3H);
+  Q("dalethatafsegol", 05D3H);
+  Q("dalethatafsegolhebrew", 05D3H);
   E("dalethebrew", 05D3H);
-  E("dalethiriq", 05D3H);
-  E("dalethiriqhebrew", 05D3H);
-  E("daletholam", 05D3H);
-  E("daletholamhebrew", 05D3H);
-  E("daletpatah", 05D3H);
-  E("daletpatahhebrew", 05D3H);
-  E("daletqamats", 05D3H);
-  E("daletqamatshebrew", 05D3H);
-  E("daletqubuts", 05D3H);
-  E("daletqubutshebrew", 05D3H);
-  E("daletsegol", 05D3H);
-  E("daletsegolhebrew", 05D3H);
-  E("daletsheva", 05D3H);
-  E("daletshevahebrew", 05D3H);
-  E("dalettsere", 05D3H);
-  E("dalettserehebrew", 05D3H);
+  Q("dalethiriq", 05D3H);
+  Q("dalethiriqhebrew", 05D3H);
+  Q("daletholam", 05D3H);
+  Q("daletholamhebrew", 05D3H);
+  Q("daletpatah", 05D3H);
+  Q("daletpatahhebrew", 05D3H);
+  Q("daletqamats", 05D3H);
+  Q("daletqamatshebrew", 05D3H);
+  Q("daletqubuts", 05D3H);
+  Q("daletqubutshebrew", 05D3H);
+  Q("daletsegol", 05D3H);
+  Q("daletsegolhebrew", 05D3H);
+  Q("daletsheva", 05D3H);
+  Q("daletshevahebrew", 05D3H);
+  Q("dalettsere", 05D3H);
+  Q("dalettserehebrew", 05D3H);
   E("dalfinalarabic", 0FEAAH);
   E("dammaarabic", 064FH);
   E("dammalowarabic", 064FH);
@@ -1924,10 +1941,10 @@ BEGIN
   E("finalkafdagesh", 0FB3AH);
   E("finalkafdageshhebrew", 0FB3AH);
   E("finalkafhebrew", 05DAH);
-  E("finalkafqamats", 05DAH);
-  E("finalkafqamatshebrew", 05DAH);
-  E("finalkafsheva", 05DAH);
-  E("finalkafshevahebrew", 05DAH);
+  Q("finalkafqamats", 05DAH);
+  Q("finalkafqamatshebrew", 05DAH);
+  Q("finalkafsheva", 05DAH);
+  Q("finalkafshevahebrew", 05DAH);
   E("finalmem", 05DDH);
   E("finalmemhebrew", 05DDH);
   E("finalnun", 05DFH);
@@ -2120,14 +2137,14 @@ BEGIN
   E("hakatakanahalfwidth", 0FF8AH);
   E("halantgurmukhi", 0A4DH);
   E("hamzaarabic", 0621H);
-  E("hamzadammaarabic", 0621H);
-  E("hamzadammatanarabic", 0621H);
-  E("hamzafathaarabic", 0621H);
-  E("hamzafathatanarabic", 0621H);
+  Q("hamzadammaarabic", 0621H);
+  Q("hamzadammatanarabic", 0621H);
+  Q("hamzafathaarabic", 0621H);
+  Q("hamzafathatanarabic", 0621H);
   E("hamzalowarabic", 0621H);
-  E("hamzalowkasraarabic", 0621H);
-  E("hamzalowkasratanarabic", 0621H);
-  E("hamzasukunarabic", 0621H);
+  Q("hamzalowkasraarabic", 0621H);
+  Q("hamzalowkasratanarabic", 0621H);
+  Q("hamzasukunarabic", 0621H);
   E("hangulfiller", 03164H);
   E("hardsigncyrillic", 044AH);
   E("harpoonleftbarbup", 021BCH);
@@ -2567,10 +2584,10 @@ BEGIN
   E("lameddagesh", 0FB3CH);
   E("lameddageshhebrew", 0FB3CH);
   E("lamedhebrew", 05DCH);
-  E("lamedholam", 05DCH);
-  E("lamedholamdagesh", 05DCH);
-  E("lamedholamdageshhebrew", 05DCH);
-  E("lamedholamhebrew", 05DCH);
+  Q("lamedholam", 05DCH);
+  Q("lamedholamdagesh", 05DCH);
+  Q("lamedholamdageshhebrew", 05DCH);
+  Q("lamedholamhebrew", 05DCH);
   E("lamfinalarabic", 0FEDEH);
   E("lamhahinitialarabic", 0FCCAH);
   E("laminitialarabic", 0FEDFH);
@@ -2580,8 +2597,8 @@ BEGIN
   E("lammedialarabic", 0FEE0H);
   E("lammeemhahinitialarabic", 0FD88H);
   E("lammeeminitialarabic", 0FCCCH);
-  E("lammeemjeeminitialarabic", 0FEDFH);
-  E("lammeemkhahinitialarabic", 0FEDFH);
+  Q("lammeemjeeminitialarabic", 0FEDFH);
+  Q("lammeemkhahinitialarabic", 0FEDFH);
   E("largecircle", 025EFH);
   E("lbar", 019AH);
   E("lbelt", 026CH);
@@ -2882,7 +2899,7 @@ BEGIN
   E("noonfinalarabic", 0FEE6H);
   E("noonghunnaarabic", 06BAH);
   E("noonghunnafinalarabic", 0FB9FH);
-  E("noonhehinitialarabic", 0FEE7H);
+  Q("noonhehinitialarabic", 0FEE7H);
   E("nooninitialarabic", 0FEE7H);
   E("noonjeeminitialarabic", 0FCD2H);
   E("noonjeemisolatedarabic", 0FC4BH);
@@ -3262,27 +3279,27 @@ BEGIN
   E("qof", 05E7H);
   E("qofdagesh", 0FB47H);
   E("qofdageshhebrew", 0FB47H);
-  E("qofhatafpatah", 05E7H);
-  E("qofhatafpatahhebrew", 05E7H);
-  E("qofhatafsegol", 05E7H);
-  E("qofhatafsegolhebrew", 05E7H);
+  Q("qofhatafpatah", 05E7H);
+  Q("qofhatafpatahhebrew", 05E7H);
+  Q("qofhatafsegol", 05E7H);
+  Q("qofhatafsegolhebrew", 05E7H);
   E("qofhebrew", 05E7H);
-  E("qofhiriq", 05E7H);
-  E("qofhiriqhebrew", 05E7H);
-  E("qofholam", 05E7H);
-  E("qofholamhebrew", 05E7H);
-  E("qofpatah", 05E7H);
-  E("qofpatahhebrew", 05E7H);
-  E("qofqamats", 05E7H);
-  E("qofqamatshebrew", 05E7H);
-  E("qofqubuts", 05E7H);
-  E("qofqubutshebrew", 05E7H);
-  E("qofsegol", 05E7H);
-  E("qofsegolhebrew", 05E7H);
-  E("qofsheva", 05E7H);
-  E("qofshevahebrew", 05E7H);
-  E("qoftsere", 05E7H);
-  E("qoftserehebrew", 05E7H);
+  Q("qofhiriq", 05E7H);
+  Q("qofhiriqhebrew", 05E7H);
+  Q("qofholam", 05E7H);
+  Q("qofholamhebrew", 05E7H);
+  Q("qofpatah", 05E7H);
+  Q("qofpatahhebrew", 05E7H);
+  Q("qofqamats", 05E7H);
+  Q("qofqamatshebrew", 05E7H);
+  Q("qofqubuts", 05E7H);
+  Q("qofqubutshebrew", 05E7H);
+  Q("qofsegol", 05E7H);
+  Q("qofsegolhebrew", 05E7H);
+  Q("qofsheva", 05E7H);
+  Q("qofshevahebrew", 05E7H);
+  Q("qoftsere", 05E7H);
+  Q("qoftserehebrew", 05E7H);
   E("qparen", 024ACH);
   E("quarternote", 02669H);
   E("qubuts", 05BBH);
@@ -3360,32 +3377,32 @@ BEGIN
   E("reharmenian", 0580H);
   E("rehfinalarabic", 0FEAEH);
   E("rehiragana", 0308CH);
-  E("rehyehaleflamarabic", 0631H);
+  Q("rehyehaleflamarabic", 0631H);
   E("rekatakana", 030ECH);
   E("rekatakanahalfwidth", 0FF9AH);
   E("resh", 05E8H);
   E("reshdageshhebrew", 0FB48H);
-  E("reshhatafpatah", 05E8H);
-  E("reshhatafpatahhebrew", 05E8H);
-  E("reshhatafsegol", 05E8H);
-  E("reshhatafsegolhebrew", 05E8H);
+  Q("reshhatafpatah", 05E8H);
+  Q("reshhatafpatahhebrew", 05E8H);
+  Q("reshhatafsegol", 05E8H);
+  Q("reshhatafsegolhebrew", 05E8H);
   E("reshhebrew", 05E8H);
-  E("reshhiriq", 05E8H);
-  E("reshhiriqhebrew", 05E8H);
-  E("reshholam", 05E8H);
-  E("reshholamhebrew", 05E8H);
-  E("reshpatah", 05E8H);
-  E("reshpatahhebrew", 05E8H);
-  E("reshqamats", 05E8H);
-  E("reshqamatshebrew", 05E8H);
-  E("reshqubuts", 05E8H);
-  E("reshqubutshebrew", 05E8H);
-  E("reshsegol", 05E8H);
-  E("reshsegolhebrew", 05E8H);
-  E("reshsheva", 05E8H);
-  E("reshshevahebrew", 05E8H);
-  E("reshtsere", 05E8H);
-  E("reshtserehebrew", 05E8H);
+  Q("reshhiriq", 05E8H);
+  Q("reshhiriqhebrew", 05E8H);
+  Q("reshholam", 05E8H);
+  Q("reshholamhebrew", 05E8H);
+  Q("reshpatah", 05E8H);
+  Q("reshpatahhebrew", 05E8H);
+  Q("reshqamats", 05E8H);
+  Q("reshqamatshebrew", 05E8H);
+  Q("reshqubuts", 05E8H);
+  Q("reshqubutshebrew", 05E8H);
+  Q("reshsegol", 05E8H);
+  Q("reshsegolhebrew", 05E8H);
+  Q("reshsheva", 05E8H);
+  Q("reshshevahebrew", 05E8H);
+  Q("reshtsere", 05E8H);
+  Q("reshtserehebrew", 05E8H);
   E("reversedtilde", 0223DH);
   E("reviahebrew", 0597H);
   E("reviamugrashhebrew", 0597H);
@@ -3588,7 +3605,7 @@ BEGIN
   E("shaddadammaarabic", 0FC61H);
   E("shaddadammatanarabic", 0FC5EH);
   E("shaddafathaarabic", 0FC60H);
-  E("shaddafathatanarabic", 0651H);
+  Q("shaddafathatanarabic", 0651H);
   E("shaddakasraarabic", 0FC62H);
   E("shaddakasratanarabic", 0FC5FH);
   E("shade", 02592H);
@@ -3789,7 +3806,7 @@ BEGIN
   E("tchehfinalarabic", 0FB7BH);
   E("tchehinitialarabic", 0FB7CH);
   E("tchehmedialarabic", 0FB7DH);
-  E("tchehmeeminitialarabic", 0FB7CH);
+  Q("tchehmeeminitialarabic", 0FB7CH);
   E("tcircle", 024E3H);
   E("tcircumflexbelow", 01E71H);
   E("tcommaaccent", 0163H);

@@ -151,3 +151,21 @@ atla. On alerik, artos, yishana, jherek and cymoril, from tarballs of
 the working trees, this library's `gmake test` passes, `gmake
 install` puts it in `~/.local/lib/poc`, and polout's `gmake test`
 then passes (249 cases, 6 skipped). rackhir not run. [done]
+
+## Phase 4: the Adobe Glyph List's entries, for poroff
+
+poroff's troff finds a glyph for a Unicode code by the code's names,
+from heirloom's table of 841; the user chose to add the Adobe Glyph
+List's (poroff's PLAN.md, Phase 17.1, #1a, 2026-12-18), for which it
+needs the list's names by code, the other way from `Unicode`.
+
+1. `OpenTypeAgl.Count` and `OpenTypeAgl.Entry(i, s, c)`: entry i in
+   byte order of the names, its name and Unicode, FALSE for one of the
+   81 names that stand for a sequence (`dalethatafpatah`, U+05D3
+   U+05B2), its code then the first, as `Unicode` gives it.
+   `tools/mkglyphlist` marks those (`Q` in place of `E`).
+   `test/OpenTypeAglTest.Mod` checks the count, the sequences, the
+   order and that each entry agrees with `Unicode`; the sequences'
+   check fails with the marks taken out.
+
+State (2026-12-18, poc 0.21.0): `make test` passes on atla.

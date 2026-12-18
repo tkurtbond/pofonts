@@ -1,0 +1,16 @@
+ok   - adotbelow is U+1EA1
+ok   - dalethatafpatah's first is U+05D3
+ok   - nosuchglyph is not in the list
+ok   - nor is the empty name
+ok   - 4281 names
+ok   - 81 of them sequences
+ok   - the names in byte order, none twice
+ok   - each entry's code the one Unicode gives
+the first, the last, and some between:
+  0 A  00000041
+  1 AE  000000C6
+  4280 zukatakana  000030BA
+  107 Delta  00002206
+  778 adotbelow  00001EA1
+  1501 dalethatafpatah  000005D3 sequence
+  2157 hyphen  0000002D

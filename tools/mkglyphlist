@@ -4,9 +4,10 @@
 Writes OpenTypeAgl, the Unicode of each glyph name of the Adobe
 Glyph List (GLYPHLIST, its glyphlist.txt, as texlive installs it at
 /usr/share/texlive/texmf-dist/fonts/map/glyphlist/glyphlist.txt), the
-first of a name with several. The whole list is kept: polout finds
-through it a glyph that a font does not name, and the Unicode of a
-page's glyph for PDF's ToUnicode.
+first of a name with several, marked as a sequence. The whole list
+is kept: polout finds through it a glyph that a font does not name,
+and the Unicode of a page's glyph for PDF's ToUnicode; poroff builds
+from its entries (Entry) the names of each code (Phase 4).
 
 Written for polout and moved here (polout's decision 45), which is
 why it no longer checks Lout's character maps against the list.
@@ -17,12 +18,15 @@ License, version 2.0.
 import sys
 
 agl = {}
+seq = set()
 for line in open(sys.argv[1], encoding="ascii"):
     if line.startswith("#") or ";" not in line:
         continue
     name, codes = line.strip().split(";")
     if name not in agl:
         agl[name] = int(codes.split()[0], 16)
+        if len(codes.split()) > 1:
+            seq.add(name)
 
 kept = sorted(agl)
 
@@ -38,11 +42,14 @@ out.write('''MODULE OpenTypeAgl;
    shared with poroff (polout's decision 45, poroff's decision 12):
    BSD 3-Clause (LICENSE). *)
 
-CONST n = %d;
+CONST
+  Count* = %d;  (* names in the list *)
+  n = Count;
 
 VAR
   name: ARRAY n OF ARRAY 40 OF CHAR;  (* in byte order *)
-  code: ARRAY n OF LONGINT;
+  code: ARRAY n OF LONGINT;  (* the first, for a sequence *)
+  sequence: ARRAY n OF BOOLEAN;  (* the name stands for several *)
   k: LONGINT;
 
 (* Whether a < b, as bytes *)
@@ -73,9 +80,23 @@ BEGIN
   END
 END Unicode;
 
+(* Entry i of the list, 0 <= i < Count, in byte order of the names:
+   its name in s and its Unicode in c; FALSE if the name stands for a
+   sequence of characters, c then the first of them *)
+PROCEDURE Entry*(i: LONGINT; VAR s: ARRAY OF CHAR; VAR c: LONGINT): BOOLEAN;
+BEGIN
+  COPY(name[i], s); c := code[i];
+  RETURN ~sequence[i]
+END Entry;
+
 PROCEDURE E(s: ARRAY OF CHAR; c: LONGINT);
-BEGIN COPY(s, name[k]); code[k] := c; INC(k)
+BEGIN COPY(s, name[k]); code[k] := c; sequence[k] := FALSE; INC(k)
 END E;
+
+(* a name for a sequence, of which c is the first *)
+PROCEDURE Q(s: ARRAY OF CHAR; c: LONGINT);
+BEGIN E(s, c); sequence[k - 1] := TRUE
+END Q;
 
 ''' % (len(kept), len(kept)))
 # in procedures of 200 entries, as one body of thousands of statements
@@ -85,7 +106,7 @@ parts = [order[i:i + 200] for i in range(0, len(order), 200)]
 for i, part in enumerate(parts):
     out.write("PROCEDURE P%d;\nBEGIN\n" % i)
     for nm in part:
-        out.write('  E("%s", 0%XH);\n' % (nm, agl[nm]))
+        out.write('  %s("%s", 0%XH);\n' % ("Q" if nm in seq else "E", nm, agl[nm]))
     out.write("END P%d;\n\n" % i)
 out.write("BEGIN\n  k := 0;\n")
 for i in range(len(parts)):
