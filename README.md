@@ -21,19 +21,19 @@ The library reads; the rules a program applies to what it reads (which
 scripts' features, how kerns combine, which boxes) are the program's.
 It does no input or output: it is given a font file's bytes.
 
-It was written for [polout](../polout), a port of Lout, and moved here
-to be shared with [poroff](../poroff), a port of the Heirloom
+It was written for [polout](https://github.com/tkurtbond/polout), a port
+of Lout, and moved here to be shared with
+[poroff](https://github.com/tkurtbond/poroff), a port of the Heirloom
 Documentation Tools.
 
-**Status: begun 2026-12-07.** The modules are polout's, moved, and
-split into the reading layer, here, and polout's rules, which are
-polout's `LoutOpenType`; tested on atla and six BSD hosts
-(2026-12-07). poroff's use of it is next. See
-[PLAN.md](PLAN.md); [AGENTS.md](AGENTS.md) has the working notes.
+**Status:** polout and poroff both read their fonts through it. It is
+tested on Linux, FreeBSD, NetBSD and OpenBSD. [NEWS.md](NEWS.md) says
+what each release has, [PLAN.md](PLAN.md) how it came about, and
+[AGENTS.md](AGENTS.md) has the working notes.
 
 ## Requirements
 
-- poc 0.17.0.
+- poc; this release is tested with 0.21.0.
 - Nothing beyond poc's runtime.
 
 ## Building and installing
@@ -46,6 +46,21 @@ polout's `LoutOpenType`; tested on atla and six BSD hosts
 A program then finds the library with `poc -OC -library-path
 ~/.local/lib/poc`. The library records the poc that built it: install
 it again after upgrading poc.
+
+## Releases
+
+[NEWS.md](NEWS.md) says what is in each release. Each on GitHub has the
+source, `pofonts-x.y.z.tar.gz`, its SHA-256 sum in `SHA256SUMS`, and
+`SHA256SUMS.asc`, that file signed with gpg by T. Kurt Bond's key,
+`2A83 B710 14EF CA1C 8F30  FB40 E4C8 24CF 66BC 045C`. To check a
+download:
+
+    gpg --verify SHA256SUMS.asc SHA256SUMS
+    sha256sum -c SHA256SUMS                  # Linux, FreeBSD
+    cksum -a sha256 -c SHA256SUMS            # NetBSD (silent if it matches)
+    sha256 -C SHA256SUMS pofonts-x.y.z.tar.gz      # OpenBSD
+
+The release's tag, `vx.y.z`, is signed with the same key.
 
 ## License
 

@@ -6,8 +6,8 @@ Notes for agents (and people) working in this repository.
 
 pofonts is an Oberon-2 library, built with poc, the Peaseblossom
 Oberon Compiler, for reading OpenType, TrueType and CFF fonts. It was
-polout's (`~/Repos/Oberon/polout`, its Phase 14.3) and was moved here
-on 2026-12-07 to be shared with poroff (`~/Repos/Oberon/poroff`),
+polout's (its Phase 14.3) and was moved here
+on 2026-12-07 to be shared with poroff,
 whose translated modules are heirloom's CDDL code, which polout's GPL
 can't be linked with: polout's decision 45, poroff's decision 12.
 The user relicensed the modules, their own work, to BSD 3-Clause.
@@ -59,17 +59,39 @@ made them are still polout's (`tools/mktestfonts`, `tools/mkcfftest`,
 - **poroff**, for its port of heirloom's `otf.c` (its Phase 5.3).
 
 Install it again on each machine after a change either program needs,
-as pounix is: on atla and on the six BSD hosts that poroff's and
+as pounix is: on Fedora and on the six BSD hosts that poroff's and
 pounix's AGENTS.md list.
 
 ## Conventions
 
-The sibling projects' (`~/Repos/Oberon/*/AGENTS.md`):
+The sibling projects' (their `AGENTS.md`):
 
 - **Claim only what has been verified**, with the date and version.
-- **Throwaway work goes under `/usr/local/sw/tmp`**, in a directory
-  for the session, removed when done. `/tmp` is a RAM disk on atla.
+- **Throwaway work goes outside the repository**, in a directory for
+  the session, removed when done.
 - **Comments explain why.** Each module's first comment says what it
   reads, its sources (the specifications), and its licence.
 - **Record decisions in PLAN.md as they happen.**
 - **Commit only when asked.** Commit messages are short and say why.
+
+## Making a release
+
+A release is a signed tag, `vx.y.z`, and a GitHub release with the
+source tarball, `pofonts-x.y.z.tar.gz` (HEAD's tracked files and `COMMIT`),
+`SHA256SUMS` (its SHA-256 sum) and `SHA256SUMS.asc` (that file signed
+with gpg by the user). The version is `VERSION` in the `GNUmakefile`;
+`NEWS.md` has a section for each release, `## x.y.z (yyyy-mm-dd)`,
+newest first. `dist.mk` has the targets. To release:
+
+1. Set `VERSION`, and write its section in `NEWS.md` with the date it is
+   released (until then, `(unreleased)`, which `make dist` refuses).
+2. `make test` here and on the BSD hosts.
+3. Commit ("pofonts x.y.z") and push, when the user agrees.
+4. `make distcheck`: it makes the tarball and tests it unpacked. The
+   same commit gives the same tarball.
+5. The user signs: `GPG_TTY=$(tty) make dist-sign`, then `git tag -s
+   vx.y.z -m "pofonts x.y.z"` and `git push origin vx.y.z`.
+6. Publish, when the user agrees: `gh release create vx.y.z
+   build/dist/{pofonts-x.y.z.tar.gz,SHA256SUMS,SHA256SUMS.asc} --title
+   "pofonts x.y.z" --notes-file <notes>`, the notes being `NEWS.md`'s
+   section and how to verify (README.md's "Releases").

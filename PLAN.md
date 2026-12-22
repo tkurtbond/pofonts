@@ -28,10 +28,10 @@
    `OpenTypeSubsetTest` copied, its file reading moved from Lout's
    `LoutIO` to poc's `Files`; `tools/mkglyphlist` without its check
    of Lout's character maps, which is polout's. `make test` passes on
-   atla, poc 0.17.0 (2026-12-07). [done]
+   Fedora, poc 0.17.0 (2026-12-07). [done]
 2. polout takes the library from `~/.local/lib/poc` and drops its
    copies; it passes `make test` (247 cases and every unit test) on
-   atla, poc 0.17.0 (2026-12-07). [done]
+   Fedora, poc 0.17.0 (2026-12-07). [done]
 3. The rules move out: polout's to a module of its own, built on what
    the library exports; failure kinds; the walkers and readers poroff's
    `otf.c` needs (every `cmap` mapping, `post` formats 2.5 and 3,
@@ -58,15 +58,14 @@
    for what the test fonts lack (`post` 2.5 and a cut format 2,
    `cmap` 12, `OS/2` 2, a required feature, extension lookups, single
    substitution, pair adjustment format 1, every failure kind), 231
-   checks. `make test` passes on atla, poc 0.17.0, 2026-12-07. [done]
+   checks. `make test` passes on Fedora, poc 0.17.0, 2026-12-07. [done]
 4. Installed and tested on the six BSD hosts, with polout's tests
    there.
    State (2026-12-07): from `git archive`s of pofonts 8088433 and
-   polout cfd2eaa, on alerik, rackhir, artos, yishana, jherek and
-   cymoril, pofonts' `gmake test` passes, `gmake install` puts it in
-   `~/.local/lib/poc`, and polout's `gmake test` then passes (every
-   unit test; 241 of 241 cases, 6 skipped because the hosts'
-   `en_US.UTF-8` doesn't collate as glibc's does). [done]
+   polout cfd2eaa, on the six BSD hosts, pofonts' `gmake test` passes,
+   `gmake install` puts it in `~/.local/lib/poc`, and polout's `gmake
+   test` then passes (every unit test; 241 of 241 cases, 6 skipped because
+   the hosts' `en_US.UTF-8` doesn't collate as glibc's does). [done]
 
 ## Phase 2: what poroff's dpdf asked for [done 2026-12-17]
 
@@ -95,19 +94,18 @@ checks them on built cases (name tables of good and bad names; bare
 CFF tables, one CID-keyed, with known CIDs and names), and Part 1
 prints each test font's PostScript name and CFF font name, matched
 against an independent Python read of the files. `make test` passes
-on atla. Installed on atla (2026-12-17): polout's `make test` passes
+on Fedora. Installed on Fedora (2026-12-17): polout's `make test` passes
 (252 of 252 cases, every unit test), and poroff's, rebuilt from clean,
 passes, with valgrind clean on dpdf's 73 cases and dpost's 183.
 On the BSD hosts (2026-12-17, poc 0.21.0), from `git archive`s of
-pofonts 931ee94 and polout 01fad3c, on alerik, artos, yishana, jherek
-and cymoril: pofonts' `gmake test` passes, `gmake install` puts it in
-`~/.local/lib/poc`, and polout's `gmake test` then passes (make's exit
-status 0, no `FAIL` and no `assertion failed`; 246 of 246 cases, 6
-skipped, as counted on the FreeBSD and NetBSD hosts). On sadric
-(Raspberry Pi OS, aarch64, the same day and commits), the same, once
-polibz (41f9ec9, its tests passing) was installed there for polout:
-249 of 249 cases, 3 skipped. On rackhir (FreeBSD 15.1 arm64, with the
-user's leave), the same: 246 of 246 cases, 6 skipped. [done]
+pofonts 931ee94 and polout 01fad3c, on the five x86 ones: pofonts' `gmake
+test` passes, `gmake install` puts it in `~/.local/lib/poc`, and polout's
+`gmake test` then passes (make's exit status 0, no `FAIL` and no
+`assertion failed`; 246 of 246 cases, 6 skipped, as counted on the FreeBSD
+and NetBSD hosts). On Debian arm64 (Raspberry Pi OS, the same day and
+commits), the same, once polibz (41f9ec9, its tests passing) was installed
+there for polout: 249 of 249 cases, 3 skipped. On FreeBSD 15.1 arm64 (with
+the user's leave), the same: 246 of 246 cases, 6 skipped. [done]
 
 ## Phase 3: CID-keyed fonts in PostScript, for polout [done 2026-12-17]
 
@@ -143,14 +141,14 @@ glyphs are in two FDs), and since 2026-12-17 by a test here.
    not in the subset, a TrueType subset cut short. Each resource is
    written with a page that shows its glyphs by code and by
    `glyphshow` (`build/test/ps-sans.ps`, `ps-serif.ps`, `ps-cid.ps`),
-   which ghostscript 10.06.0 drew as expected on atla (2026-12-17).
+   which ghostscript 10.06.0 drew as expected on Fedora (2026-12-17).
 
 State (2026-12-17, poc 0.21.0): written; `make test` passes here, and,
 installed, polout's `make test` and `make valgrind` (255 cases) on
-atla. On alerik, artos, yishana, jherek and cymoril, from tarballs of
+Fedora. On the five x86 BSD hosts, from tarballs of
 the working trees, this library's `gmake test` passes, `gmake
 install` puts it in `~/.local/lib/poc`, and polout's `gmake test`
-then passes (249 cases, 6 skipped). rackhir not run. [done]
+then passes (249 cases, 6 skipped). FreeBSD arm64 not run. [done]
 
 ## Phase 4: the Adobe Glyph List's entries, for poroff
 
@@ -168,4 +166,11 @@ needs the list's names by code, the other way from `Unicode`.
    order and that each entry agrees with `Unicode`; the sequences'
    check fails with the marks taken out.
 
-State (2026-12-18, poc 0.21.0): `make test` passes on atla.
+State (2026-12-18, poc 0.21.0): `make test` passes on Fedora.
+
+## The first release
+
+The user's choices (2026-12-22, `#1b #2a #3a #4a`): a first release,
+0.1.0, before those of the programs that use it, with a signed source
+archive, `NEWS.md` and a signed tag (AGENTS.md, "Making a release"), and
+with no person's paths or host names in the tracked files.
