@@ -2,7 +2,7 @@
 
 What changed in each release, newest first.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-22)
 
 The first release. pofonts reads OpenType, TrueType and CFF fonts, and
 writes subsets of them for embedding, in Oberon-2 programs built with
